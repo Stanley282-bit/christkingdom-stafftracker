@@ -19,6 +19,7 @@ export default function App() {
   const [workStart, setWorkStart] = useState(() => localStorage.getItem('ck_work_start') || '08:30');
   const [graceMins, setGraceMins] = useState(() => Number(localStorage.getItem('ck_grace_mins') || 15));
   const [idCardStaff, setIdCardStaff] = useState(null);
+  const [editStaff, setEditStaff] = useState(null);
   const [approvedIp, setApprovedIp] = useState(() => localStorage.getItem('ck_office_ip') || '102.88.166.9');
   const [currentIp, setCurrentIp] = useState('');
   const [toast, setToast] = useState('');
@@ -215,6 +216,21 @@ export default function App() {
     setFacePhoto(dataUrl);
     logAudit('FACE_CAPTURE', `Face snapshot captured for ${scanId || 'Staff'}`);
     notify('Face captured! Click Clock In or Clock Out.');
+  };
+
+  const saveEditStaff = async () => {
+    if (!editStaff) return;
+    await supabase.from('staff').update({
+      name: editStaff.name,
+      dept: editStaff.dept,
+      title: editStaff.title,
+      phone: editStaff.phone,
+      status: editStaff.status
+    }).eq('id', editStaff.id);
+    logAudit('STAFF_EDIT', `Updated ${editStaff.name} (${editStaff.id})`, 'Admin');
+    notify(`Updated ${editStaff.name}`);
+    setEditStaff(null);
+    syncData();
   };
 
   const deleteStaff = async (id, name) => {
@@ -435,7 +451,7 @@ export default function App() {
                     <tr key={s.id}>
                       <td>{s.id}</td><td>{s.name}</td><td>{s.dept}</td><td>{s.title}</td><td>{s.phone || '-'}</td>
                       <td><span className={`pill ${s.status?.toLowerCase()}`}>{s.status}</span></td>
-                      <td style={{ display: 'flex', gap: 6 }}><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => deleteStaff(s.id, s.name)}>🗑️ Delete</button></td>
+                      <td style={{ display: 'flex', gap: 6 }}><button className="gold" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setEditStaff({ ...s })}>✏️ Edit</button><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => deleteStaff(s.id, s.name)}>🗑️ Delete</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -589,6 +605,27 @@ export default function App() {
             <p style={{ color: 'var(--gold-400)', fontWeight: 700, fontSize: '0.9rem' }}>{idCardStaff.id}</p>
             <p style={{ color: 'var(--muted)', fontSize: '0.82rem', marginBottom: 14 }}>{idCardStaff.title} &bull; {idCardStaff.dept}</p>
             <button className="gold" style={{ width: '100%' }} onClick={() => window.print()}>🖨️ Print ID Card</button>
+          </div>
+        </div>
+      )}
+      {editStaff && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(16,20,51,0.88)', zIndex: 210, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="card" style={{ width: '100%', maxWidth: 380, border: '2px solid var(--gold-400)', background: '#101433' }}>
+            <div className="section-title">
+              <span>✏️ Edit Staff ({editStaff.id})</span>
+              <button className="crimson" style={{ padding: '2px 8px' }} onClick={() => setEditStaff(null)}>✕</button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <input placeholder="Full Name" value={editStaff.name} onChange={e => setEditStaff({ ...editStaff, name: e.target.value })} />
+              <input placeholder="Department" value={editStaff.dept} onChange={e => setEditStaff({ ...editStaff, dept: e.target.value })} />
+              <input placeholder="Job Title" value={editStaff.title} onChange={e => setEditStaff({ ...editStaff, title: e.target.value })} />
+              <input placeholder="Phone" value={editStaff.phone || ''} onChange={e => setEditStaff({ ...editStaff, phone: e.target.value })} />
+              <select value={editStaff.status} onChange={e => setEditStaff({ ...editStaff, status: e.target.value })}>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+              <button className="gold" onClick={saveEditStaff}>💾 Save Changes</button>
+            </div>
           </div>
         </div>
       )}
