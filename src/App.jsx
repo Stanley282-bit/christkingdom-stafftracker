@@ -104,8 +104,10 @@ export default function App() {
 
   const isOnOfficeNetwork = (forRole = role) => {
     if (forRole === 'Admin') return true;
-    if (!approvedIp || currentIp === approvedIp) return true;
-    notify('Blocked: Staff must connect to Church Wi-Fi (102.88.166.9)');
+    if (!approvedIp) return true;
+    const allowed = approvedIp.split(',').map(ip => ip.trim()).filter(Boolean);
+    if (allowed.includes(currentIp)) return true;
+    notify('Blocked: Staff must connect to Church Wi-Fi (4G or 5G)');
     return false;
   };
 
@@ -437,7 +439,7 @@ export default function App() {
           )}
 
           <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 16 }}>
-            Office Network: {approvedIp ? (currentIp === approvedIp ? '✅ Verified' : '🔒 Office Wi-Fi Required') : 'Ready'}
+            Office Network: {approvedIp ? (approvedIp.split(',').map(s => s.trim()).includes(currentIp) ? '✅ Verified' : '🔒 Office Wi-Fi Required') : 'Ready'}
           </p>
         </div>
         {toast && <div className="toast">{toast}</div>}
@@ -457,7 +459,7 @@ export default function App() {
         </div>
         <div className="header-right">
           <span className="apn-badge">
-            {approvedIp ? (currentIp === approvedIp ? 'Office Wi-Fi: Verified' : 'Outside Office Network') : 'Office Network'}
+            {approvedIp ? (approvedIp.split(',').map(s => s.trim()).includes(currentIp) ? 'Office Wi-Fi: Verified' : 'Outside Office Network') : 'Office Network'}
           </span>
           <span className="pill active">{role}</span>
           {!signedIn ? (
@@ -679,7 +681,7 @@ export default function App() {
               <button className="gold" onClick={() => { logAudit('RULES_UPDATE', `Start: ${workStart}, Grace: ${graceMins}m`); notify('Shift & Grace Period saved'); }}>Save Rules</button>
             </div>
             <div className="form-row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
-              <input value={approvedIp} onChange={e => setApprovedIp(e.target.value)} placeholder="Church Wi-Fi Public IP (e.g. 102.88.166.9)" />
+              <input value={approvedIp} onChange={e => setApprovedIp(e.target.value)} placeholder="Church Wi-Fi Public IPs (comma-separated for 4G & 5G)" />
               <button className="sky" onClick={() => { localStorage.setItem('ck_office_ip', approvedIp); logAudit('WIFI_LOCK', `Set Church Wi-Fi IP to ${approvedIp}`); notify('Church Wi-Fi IP saved'); }}>🔒 Save Church Wi-Fi IP</button>
             </div>
           </div>
