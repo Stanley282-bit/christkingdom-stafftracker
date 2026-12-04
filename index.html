@@ -445,6 +445,39 @@
     }
 
     function openLoginPrompt() {
+      document.getElementById('loginModal').classList.remove('hidden');
+    }
+
+    function submitModalLogin() {
+      const role = document.getElementById('modalRole').value;
+      const cred = document.getElementById('modalCred').value.trim();
+      if (role === 'Admin' || role === 'HR') {
+        const expected = role === 'Admin' ? ADMIN_PIN : HR_PIN;
+        if (cred !== expected) return showToast('Invalid ' + role + ' PIN');
+        currentRole = role;
+        document.getElementById('roleSelect').value = role;
+        document.querySelectorAll('#mainNav button[data-roles]').forEach(btn => {
+          btn.classList.toggle('hidden', !btn.dataset.roles.split(',').includes(role));
+        });
+        document.getElementById('loginBtn').classList.add('hidden');
+        document.getElementById('signOutBtn').classList.remove('hidden');
+        document.getElementById('loginModal').classList.add('hidden');
+        document.getElementById('modalCred').value = '';
+        showTab('dashboard', document.querySelector('#mainNav button'));
+        logAudit('LOGIN', role + ' signed in');
+        showToast('Signed in as ' + role);
+      } else {
+        if (!cred) return showToast('Enter Staff ID or Phone');
+        document.getElementById('loginInput').value = cred;
+        phoneLogin();
+        document.getElementById('loginBtn').classList.add('hidden');
+        document.getElementById('signOutBtn').classList.remove('hidden');
+        document.getElementById('loginModal').classList.add('hidden');
+        document.getElementById('modalCred').value = '';
+      }
+    }
+
+    function _unused_openLoginPrompt() {
       const role = prompt('Login as Admin, HR, or Staff ID (e.g. CK-001):');
       if (!role) return;
       const r = role.trim();
@@ -793,6 +826,23 @@
     <div style="display:flex;gap:6px;">
       <input type="text" id="aiInput" placeholder="Ask AI agent..." style="flex:1;" onkeydown="if(event.key==='Enter')askAiAgent()" />
       <button class="gold" onclick="askAiAgent()">Send</button>
+    </div>
+  </div>
+  <div id="loginModal" class="hidden" style="position:fixed;inset:0;background:rgba(16,20,51,0.85);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="card" style="width:100%;max-width:360px;border:2px solid var(--gold-500);">
+      <div class="section-title">
+        <span>🔐 Sign In</span>
+        <button class="crimson" style="padding:2px 8px;font-size:0.75rem;" onclick="document.getElementById('loginModal').classList.add('hidden')">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <select id="modalRole">
+          <option value="Staff">Staff Member</option>
+          <option value="HR">HR / Attendance Officer</option>
+          <option value="Admin">Administrator</option>
+        </select>
+        <input type="text" id="modalCred" placeholder="Staff ID / Phone (or PIN for Admin/HR)" />
+        <button class="gold" onclick="submitModalLogin()">Sign In</button>
+      </div>
     </div>
   </div>
 </body>
