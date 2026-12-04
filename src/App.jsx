@@ -12,6 +12,7 @@ export default function App() {
   const [tab, setTab] = useState('dashboard');
   const [staffList, setStaffList] = useState([]);
   const [attendance, setAttendance] = useState([]);
+  const [visitors, setVisitors] = useState([]);
   const [auditLogs, setAuditLogs] = useState([
     { time: new Date().toLocaleTimeString(), actor: 'System', action: 'INIT', details: 'React + Supabase StaffTracker initialized' }
   ]);
@@ -58,19 +59,33 @@ export default function App() {
   };
 
   const syncData = async () => {
-    const [{ data: sData }, { data: aData }] = await Promise.all([
+    const [{ data: sData }, { data: aData }, { data: vData }] = await Promise.all([
       supabase.from('staff').select('*').order('id', { ascending: true }),
-      supabase.from('attendance').select('*').order('created_at', { ascending: false }).limit(100)
+      supabase.from('attendance').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('visitors').select('*').order('visited_at', { ascending: false }).limit(50)
     ]);
     if (sData) setStaffList(sData);
     if (aData) setAttendance(aData);
+    if (vData) setVisitors(vData);
   };
 
   useEffect(() => {
-    fetch('https://api.ipify.org?format=json')
+    fetch('https://ipapi.co/json/')
       .then(r => r.json())
-      .then(d => setCurrentIp(d.ip))
-      .catch(() => {});
+      .then(d => {
+        if (d.ip) setCurrentIp(d.ip);
+        const device = /Mobi|Android/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop';
+        supabase.from('visitors').insert([{
+          ip: d.ip || 'Unknown',
+          city: d.city || 'Unknown',
+          region: d.region || '',
+          country: d.country_name || 'Unknown',
+          device
+        }]).then(() => {});
+      })
+      .catch(() => {
+        fetch('https://api.ipify.org?format=json').then(r => r.json()).then(d => setCurrentIp(d.ip)).catch(() => {});
+      });
     syncData();
     const timer = setInterval(syncData, 10000);
     return () => clearInterval(timer);
@@ -470,6 +485,25 @@ export default function App() {
             <div className="form-row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
               <input value={approvedIp} onChange={e => setApprovedIp(e.target.value)} placeholder="Church Wi-Fi Public IP (e.g. 102.88.166.9)" />
               <button className="sky" onClick={() => { localStorage.setItem('ck_office_ip', approvedIp); logAudit('WIFI_LOCK', `Set Church Wi-Fi IP to ${approvedIp}`); notify('Church Wi-Fi IP saved'); }}>🔒 Save Church Wi-Fi IP</button>
+            </div>
+          </div>
+          <div className="card">
+            <div className="section-title"><span>🌍 Site Visitors &amp; Locations</span></div>
+            <div style={{ overflowX: 'auto' }}>
+              <table>
+                <thead><tr><th>Time</th><th>IP Address</th><th>Location</th><th>Device</th></tr></thead>
+                <tbody>
+                  {visitors.map((v, i) => (
+                    <tr key={i}>
+                      <td>{new Date(v.visited_at).toLocaleString()}</td>
+                      <td>{v.ip}</td>
+                      <td>{[v.city, v.region, v.country].filter(Boolean).join(', ')}</td>
+                      <td>{v.device}</td>
+                    </tr>
+                  ))}
+                  {visitors.length === 0 && <tr><td colSpan="4" style={{ color: 'var(--muted)' }}>No visitor logs yet.</td></tr>}
+                </tbody>
+              </table>
             </div>
           </div>
           <div className="card">
