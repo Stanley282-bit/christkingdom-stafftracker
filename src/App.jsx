@@ -36,6 +36,7 @@ export default function App() {
   const [loginModal, setLoginModal] = useState(false);
   const [modalRole, setModalRole] = useState('Staff');
   const [modalCred, setModalCred] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
   const [showSelfReg, setShowSelfReg] = useState(false);
   const [regForm, setRegForm] = useState({ name: '', dept: '', title: '', phone: '', email: '', photo: '' });
   const [newStaff, setNewStaff] = useState({ name: '', dept: '', title: '', phone: '', email: '', photo: '' });
@@ -155,6 +156,8 @@ export default function App() {
 
   const handleLoginSubmit = () => {
     if (modalRole === 'Admin') {
+      const gm = adminEmail.trim().toLowerCase();
+      if (!gm.endsWith('@gmail.com')) return notify('Enter a valid Admin @gmail.com address');
       if (modalCred !== ADMIN_PIN) return notify('Invalid Admin PIN');
       setRole('Admin');
       setSignedIn(true);
@@ -162,7 +165,8 @@ export default function App() {
       localStorage.setItem('ck_signed_in', 'true');
       setLoginModal(false);
       setModalCred('');
-      logAudit('LOGIN', 'Admin signed in', 'Admin');
+      logAudit('LOGIN', `Admin (${adminEmail.trim().toLowerCase()}) signed in`, 'Admin');
+      setAdminEmail('');
       notify('Signed in as Administrator');
     } else {
       if (!isOnOfficeNetwork('Staff')) return;
@@ -530,6 +534,14 @@ export default function App() {
               <option value="Staff">Staff Member</option>
               <option value="Admin">Administrator</option>
             </select>
+            {modalRole === 'Admin' && (
+              <input
+                type="email"
+                value={adminEmail}
+                onChange={e => setAdminEmail(e.target.value)}
+                placeholder="Enter Admin Gmail (e.g. name@gmail.com)"
+              />
+            )}
             <input
               type={modalRole === 'Admin' ? 'password' : 'text'}
               value={modalCred}
