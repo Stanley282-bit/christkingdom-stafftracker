@@ -16,7 +16,8 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState([
     { time: new Date().toLocaleTimeString(), actor: 'System', action: 'INIT', details: 'React + Supabase StaffTracker initialized' }
   ]);
-  const [workStart, setWorkStart] = useState(() => localStorage.getItem('ck_work_start') || '08:30');
+  const [workStart, setWorkStart] = useState(() => localStorage.getItem('ck_work_start') || '08:00');
+  const [workEnd, setWorkEnd] = useState(() => localStorage.getItem('ck_work_end') || '18:00');
   const [graceMins, setGraceMins] = useState(() => Number(localStorage.getItem('ck_grace_mins') || 15));
   const [idCardStaff, setIdCardStaff] = useState(null);
   const [editStaff, setEditStaff] = useState(null);
@@ -561,6 +562,10 @@ export default function App() {
               <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 Work Start:
                 <input type="time" value={workStart} onChange={e => { setWorkStart(e.target.value); localStorage.setItem('ck_work_start', e.target.value); }} />
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                Clock Out:
+                <input type="time" value={workEnd} onChange={e => { setWorkEnd(e.target.value); localStorage.setItem('ck_work_end', e.target.value); }} />
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 Grace Period (mins):
