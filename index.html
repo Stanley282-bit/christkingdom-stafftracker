@@ -318,7 +318,7 @@
     }
 
     let currentRole = 'Staff';
-    const ADMIN_PIN = '2026';
+    const ADMIN_PIN = '2027';
     const HR_PIN = '2026';
     let workStart = '08:30';
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -410,6 +410,38 @@
           }));
         }
         document.querySelectorAll("#mainNav button[data-roles]").forEach(btn => btn.classList.add("hidden"));
+    function askAiAgent() {
+      const inp = document.getElementById('aiInput');
+      const q = inp.value.trim();
+      if (!q) return;
+      inp.value = '';
+      const chat = document.getElementById('aiChat');
+      chat.innerHTML += `<div><b>You:</b> ${q}</div>`;
+      const cmd = q.toLowerCase();
+      const todayRecs = attendance.filter(a => a.date === todayStr);
+      let reply = '';
+      if (cmd.includes('late')) {
+        const lates = todayRecs.filter(a => a.status === 'Late');
+        reply = lates.length ? 'Late today: ' + lates.map(l => `${l.name} (${l.inTime})`).join(', ') : 'No late arrivals today.';
+      } else if (cmd.includes('absent')) {
+        const presentIds = new Set(todayRecs.map(a => a.id));
+        const abs = staffList.filter(s => s.status === 'Active' && !presentIds.has(s.id));
+        reply = abs.length ? 'Absent today: ' + abs.map(s => s.name).join(', ') : 'All active staff are present!';
+      } else if (cmd.includes('summary') || cmd.includes('status') || cmd.includes('report')) {
+        const active = staffList.filter(s => s.status === 'Active').length;
+        reply = `Today: ${todayRecs.length}/${active} present, ${todayRecs.filter(a => a.status === 'Late').length} late.`;
+      } else if (cmd.includes('network') || cmd.includes('ip')) {
+        reply = `Current IP: ${currentPublicIp || 'Detecting...'} | Approved Office IP: ${approvedOfficeIp || 'None'}`;
+      } else if (cmd.includes('export') || cmd.includes('csv')) {
+        if (currentRole === 'Staff') reply = 'Admin or HR PIN required to export CSV.';
+        else { exportCSV(); reply = 'CSV exported!'; }
+      } else {
+        reply = 'Try: "summary", "who is late", "who is absent", "check network", or "export csv".';
+      }
+      chat.innerHTML += `<div style="color:var(--gold-400);"><b>AI:</b> ${reply}</div>`;
+      chat.scrollTop = chat.scrollHeight;
+    }
+
     renderAll();
       } catch (e) { console.log('Offline/local mode'); }
     }
@@ -703,5 +735,23 @@
 
     renderAll();
   </script>
+  <button id="aiFab" onclick="document.getElementById('aiPanel').classList.toggle('hidden')"
+    style="position:fixed;bottom:20px;left:20px;z-index:98;background:var(--gold-500);color:var(--navy-900);border:2px solid var(--gold-400);border-radius:999px;padding:10px 16px;box-shadow:0 6px 20px rgba(0,0,0,0.45);">
+    🤖 AI Agent
+  </button>
+  <div id="aiPanel" class="hidden"
+    style="position:fixed;bottom:70px;left:20px;width:320px;max-width:calc(100vw - 40px);background:var(--navy-900);border:2px solid var(--gold-500);border-radius:14px;padding:12px;z-index:98;box-shadow:0 12px 32px rgba(0,0,0,0.6);display:flex;flex-direction:column;gap:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;color:var(--gold-400);font-weight:700;font-size:0.9rem;">
+      <span>🤖 ChristKingdom AI Agent</span>
+      <button class="crimson" style="padding:2px 8px;font-size:0.75rem;" onclick="document.getElementById('aiPanel').classList.add('hidden')">✕</button>
+    </div>
+    <div id="aiChat" style="height:180px;overflow-y:auto;background:var(--navy-800);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:0.8rem;display:flex;flex-direction:column;gap:6px;">
+      <div style="color:var(--gold-400);"><b>AI:</b> Hello! Ask me: <i>"who is late"</i>, <i>"who is absent"</i>, <i>"summary"</i>, <i>"check network"</i>, or <i>"export csv"</i>.</div>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <input type="text" id="aiInput" placeholder="Ask AI agent..." style="flex:1;" onkeydown="if(event.key==='Enter')askAiAgent()" />
+      <button class="gold" onclick="askAiAgent()">Send</button>
+    </div>
+  </div>
 </body>
 </html>
