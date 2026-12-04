@@ -410,13 +410,14 @@ export default function App() {
               </div>
               <div style={{ overflowX: 'auto' }}>
                 <table>
-                  <thead><tr><th>Photo</th><th>Staff ID</th><th>Name</th><th>Department</th><th>Clock In</th><th>Clock Out</th><th>Status</th></tr></thead>
+                  <thead><tr><th>Photo</th><th>Staff ID</th><th>Name</th><th>Department</th><th>Clock In</th><th>Clock Out</th><th>Status</th>{role === 'Admin' && <th>Action</th>}</tr></thead>
                   <tbody>
                     {todayRecs.map((a, i) => (
                       <tr key={i}>
                         <td>{a.face_photo ? <img src={a.face_photo} alt="face" style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--gold-400)' }} /> : '👤'}</td>
                         <td>{a.staff_id}</td><td>{a.name}</td><td>{a.dept}</td><td>{a.in_time}</td><td>{a.out_time}</td>
                         <td><span className={`pill ${a.status?.toLowerCase()}`}>{a.status}</span></td>
+                        {role === 'Admin' && <td><button className="crimson" style={{ padding: '4px 8px', fontSize: '0.72rem' }} onClick={() => deleteAttendanceRecord(a.id)}>🗑️</button></td>}
                       </tr>
                     ))}
                     {todayRecs.length === 0 && <tr><td colSpan="7" style={{ color: 'var(--muted)' }}>No attendance recorded today.</td></tr>}
