@@ -238,6 +238,30 @@ export default function App() {
     syncData();
   };
 
+  const deleteAttendanceRecord = async (id) => {
+    if (!window.confirm('Delete this attendance record?')) return;
+    await supabase.from('attendance').delete().eq('id', id);
+    logAudit('ATTENDANCE_DELETE', `Deleted attendance record ${id}`, 'Admin');
+    notify('Attendance record deleted');
+    syncData();
+  };
+
+  const clearAllAttendance = async () => {
+    if (!window.confirm('Clear ALL attendance records? This cannot be undone.')) return;
+    await supabase.from('attendance').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    logAudit('ATTENDANCE_CLEAR', 'Cleared all attendance records', 'Admin');
+    notify('All attendance records cleared');
+    syncData();
+  };
+
+  const clearVisitors = async () => {
+    if (!window.confirm('Clear ALL site visitor logs?')) return;
+    await supabase.from('visitors').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    logAudit('VISITORS_CLEAR', 'Cleared all visitor logs', 'Admin');
+    notify('Visitor logs cleared');
+    syncData();
+  };
+
   const deleteStaff = async (id, name) => {
     if (!window.confirm(`Delete ${name} (${id})?`)) return;
     await supabase.from('attendance').delete().eq('staff_id', id);
@@ -477,17 +501,19 @@ export default function App() {
                   <option value="MISSING_OUT">Missing Clock-Out</option>
                 </select>
                 <button className="gold" onClick={exportCSV}>⬇ Export CSV</button>
+                <button className="crimson" onClick={clearAllAttendance}>🧹 Clear All</button>
               </div>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table>
-                <thead><tr><th>Photo</th><th>Date</th><th>Staff ID</th><th>Name</th><th>Department</th><th>Clock In</th><th>Clock Out</th><th>Status</th></tr></thead>
+                <thead><tr><th>Photo</th><th>Date</th><th>Staff ID</th><th>Name</th><th>Department</th><th>Clock In</th><th>Clock Out</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
                   {filteredRep.map((a, i) => (
                     <tr key={i}>
                       <td>{a.face_photo ? <img src={a.face_photo} alt="face" style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover' }} /> : '👤'}</td>
                       <td>{a.date}</td><td>{a.staff_id}</td><td>{a.name}</td><td>{a.dept}</td><td>{a.in_time}</td><td>{a.out_time}</td>
                       <td><span className={`pill ${a.status?.toLowerCase()}`}>{a.status}</span></td>
+                      <td><button className="crimson" style={{ padding: '4px 8px', fontSize: '0.72rem' }} onClick={() => deleteAttendanceRecord(a.id)}>🗑️</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -517,7 +543,7 @@ export default function App() {
             </div>
           </div>
           <div className="card">
-            <div className="section-title"><span>🌍 Site Visitors &amp; Locations</span></div>
+            <div className="section-title"><span>🌍 Site Visitors &amp; Locations</span><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={clearVisitors}>🧹 Clear Logs</button></div>
             <div style={{ overflowX: 'auto' }}>
               <table>
                 <thead><tr><th>Time</th><th>IP Address</th><th>Location</th><th>Device</th></tr></thead>
