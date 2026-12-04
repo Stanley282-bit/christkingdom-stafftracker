@@ -2,13 +2,14 @@
   "name": "ChristKingdom StaffTracker",
   "short_name": "StaffTracker",
   "description": "Staff Attendance & Workforce Management System for ChristKingdom Ministries",
-  "start_url": "./index.html",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#161B40",
   "theme_color": "#161B40",
   "icons": [
     {
-      "src": "./uploads/footer-img-5.png",
+      "src": "/logo.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
