@@ -35,6 +35,7 @@ export default function App() {
   const [regForm, setRegForm] = useState({ name: '', dept: '', title: '', phone: '', email: '' });
   const [newStaff, setNewStaff] = useState({ name: '', dept: '', title: '', phone: '', email: '' });
   const [staffSearch, setStaffSearch] = useState('');
+  const [myEmail, setMyEmail] = useState('');
   const [repFilter, setRepFilter] = useState('ALL');
 
   // Camera & Face Capture
@@ -139,6 +140,20 @@ export default function App() {
     setTab('dashboard');
     logAudit('SIGN_OUT', 'User signed out');
     notify('Signed out');
+  };
+
+  const updateMyEmail = async () => {
+    if (!scanId) return notify('Sign in with your Staff ID first');
+    const emailClean = myEmail.trim().toLowerCase();
+    if (!emailClean || !emailClean.includes('@')) return notify('Enter a valid email address');
+    if (staffList.some(s => s.id !== scanId && s.email && s.email.toLowerCase() === emailClean)) {
+      return notify('Email already registered to another staff member');
+    }
+    await supabase.from('staff').update({ email: emailClean }).eq('id', scanId);
+    logAudit('STAFF_EMAIL_UPDATE', `${scanId} updated email to ${emailClean}`, 'Staff');
+    notify('Your email has been saved!');
+    setMyEmail('');
+    syncData();
   };
 
   const handleSelfRegister = async () => {
@@ -456,6 +471,15 @@ export default function App() {
 
         {tab === 'attendance' && (
           <>
+            {role === 'Staff' && scanId && (
+              <div className="card">
+                <div className="section-title"><span>📧 Add / Update My Email ({scanId})</span></div>
+                <div className="form-row">
+                  <input type="email" placeholder="Enter your email address" value={myEmail} onChange={e => setMyEmail(e.target.value)} />
+                  <button className="gold" onClick={updateMyEmail}>Save Email</button>
+                </div>
+              </div>
+            )}
             <div className="card">
               <div className="section-title"><span>Staff Phone Self-Registration</span></div>
               <button className="sky" onClick={() => setShowSelfReg(!showSelfReg)}>➕ New Staff? Register on Your Phone</button>
