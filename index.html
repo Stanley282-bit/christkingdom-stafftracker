@@ -278,8 +278,13 @@
           </label>
           <button class="gold" onclick="saveRules()">Save Rules</button>
         </div>
+        <div class="form-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <input type="text" id="officeIpInput" placeholder="Approved Office Public IP (e.g. auto-detect)" />
+          <button class="sky" onclick="setCurrentOfficeIp()">📍 Lock to Current Office Wi-Fi</button>
+          <button class="crimson" onclick="clearOfficeIp()">🔓 Unlock</button>
+        </div>
         <p style="font-size:0.8rem;color:var(--muted);">
-          Network Direction: <b>MTN Enterprise Private APN</b> (letstalk.ng@mtn.com). Public internet access should be restricted at the firewall/VPN boundary upon provisioning.
+          Office Wi-Fi Subnet: <b>192.168.100.0/24 (Gateway 192.168.100.1)</b> &bull; Network Direction: <b>MTN Enterprise Private APN</b>.
         </p>
       </div>
       <div class="card">
@@ -453,6 +458,62 @@
       lastFaceData = document.getElementById('faceCanvas').toDataURL('image/jpeg', 0.5);
     };
 
+    let approvedOfficeIp = localStorage.getItem('ck_office_ip') || '';
+    let currentPublicIp = '';
+
+    async function fetchPublicIp() {
+      try {
+        const res = await fetch('https://api.ipify.org?format=json');
+        const data = await res.json();
+        currentPublicIp = data.ip;
+        const badge = document.querySelector('.apn-badge');
+        if (badge) {
+          badge.textContent = approvedOfficeIp
+            ? (currentPublicIp === approvedOfficeIp ? 'Office Wi-Fi: Verified' : 'Outside Office Network')
+            : 'Office Network: ' + currentPublicIp;
+        }
+      } catch {}
+    }
+
+    function setCurrentOfficeIp() {
+      if (!currentPublicIp) return showToast('Detecting public IP, try again in 2s');
+      approvedOfficeIp = currentPublicIp;
+      localStorage.setItem('ck_office_ip', approvedOfficeIp);
+      document.getElementById('officeIpInput').value = approvedOfficeIp;
+      logAudit('OFFICE_IP_LOCK', 'Locked attendance & registration to ' + approvedOfficeIp);
+      fetchPublicIp();
+      showToast('Locked to current Office Wi-Fi IP: ' + approvedOfficeIp);
+    }
+
+    function clearOfficeIp() {
+      approvedOfficeIp = '';
+      localStorage.removeItem('ck_office_ip');
+      document.getElementById('officeIpInput').value = '';
+      logAudit('OFFICE_IP_UNLOCK', 'Removed office IP restriction');
+      fetchPublicIp();
+      showToast('Office IP lock removed');
+    }
+
+    function isOnOfficeNetwork() {
+      if (!approvedOfficeIp) return true;
+      if (currentPublicIp === approvedOfficeIp) return true;
+      showToast('Blocked: Connect to the Office Wi-Fi (192.168.100.x) to continue');
+      return false;
+    }
+
+    const prevSelfReg = selfRegister;
+    selfRegister = async function() {
+      if (!isOnOfficeNetwork()) return;
+      return prevSelfReg();
+    };
+
+    const prevHandleScan2 = handleScan;
+    handleScan = async function(type) {
+      if (!isOnOfficeNetwork()) return;
+      return prevHandleScan2(type);
+    };
+
+    fetchPublicIp();
     syncFromSupabase();
     setInterval(syncFromSupabase, 10000);
     renderAll();
