@@ -488,6 +488,7 @@ export default function App() {
       <nav>
         <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>Dashboard</button>
         <button className={tab === 'attendance' ? 'active' : ''} onClick={() => setTab('attendance')}>QR / Clock-In</button>
+        <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>👤 My Profile</button>
         {role === 'Admin' && (
           <>
             <button className={tab === 'staff' ? 'active' : ''} onClick={() => setTab('staff')}>Staff Directory</button>
@@ -742,6 +743,61 @@ export default function App() {
           </div>
           </>
         )}
+        {tab === 'profile' && (() => {
+          const me = staffList.find(s => s.id === scanId) || { id: role === 'Admin' ? 'ADMIN' : 'GUEST', name: role === 'Admin' ? 'Administrator' : 'Staff Member', dept: 'Administration', title: role, phone: '', email: '', photo: '' };
+          const presentIds = new Set(todayRecs.map(a => a.staff_id));
+          const notSignedIn = staffList.filter(s => s.status === 'Active' && !presentIds.has(s.id));
+          return (
+            <>
+              <div className="card">
+                <div className="section-title"><span>👤 My Profile ({me.id})</span></div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginBottom: 14 }}>
+                  <img src={me.photo || '/logo.png'} alt={me.name} style={{ width: 76, height: 76, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--gold-400)', background: '#fff' }} />
+                  <div>
+                    <h2 style={{ color: 'var(--gold-400)', fontSize: '1.15rem' }}>{me.name}</h2>
+                    <p style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>{me.title} &bull; {me.dept}</p>
+                    <p style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>Email: {me.email || 'Not set'} | Phone: {me.phone || 'Not set'}</p>
+                  </div>
+                </div>
+                {me.id !== 'ADMIN' && me.id !== 'GUEST' && (
+                  <div className="form-row">
+                    <input type="email" placeholder="Update Email" value={myEmail} onChange={e => setMyEmail(e.target.value)} />
+                    <button className="gold" onClick={updateMyEmail}>Save Email</button>
+                    <input type="file" accept="image/*" title="Update Profile Picture" onChange={e => {
+                      readPhotoFile(e.target.files[0], async (p) => {
+                        await supabase.from('staff').update({ photo: p }).eq('id', me.id);
+                        logAudit('STAFF_PHOTO_UPDATE', `${me.id} updated profile photo`, role);
+                        notify('Profile picture updated!');
+                        syncData();
+                      });
+                    }} />
+                  </div>
+                )}
+              </div>
+
+              <div className="card">
+                <div className="section-title"><span>📢 Remind Colleague to Sign In</span></div>
+                {notSignedIn.length === 0 ? (
+                  <p style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>All active staff have signed in today!</p>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {notSignedIn.map(s => (
+                      <a
+                        key={s.id}
+                        href={`https://wa.me/${(s.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${s.name}, friendly reminder to clock in on ChristKingdom StaffTracker: https://christkingdom-stafftracker.vercel.app/`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        <button className="sky" style={{ fontSize: '0.78rem' }}>📲 Remind {s.name}</button>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          );
+        })()}
       </main>
 
       <footer>ChristKingdom StaffTracker React PWA &bull; The Blessed Jesus Christ Kingdom Mission (Throne of Grace)</footer>
