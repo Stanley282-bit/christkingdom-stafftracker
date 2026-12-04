@@ -220,14 +220,19 @@ export default function App() {
 
   const saveEditStaff = async () => {
     if (!editStaff) return;
+    const newId = editStaff.id.trim().toUpperCase();
     await supabase.from('staff').update({
+      id: newId,
       name: editStaff.name,
       dept: editStaff.dept,
       title: editStaff.title,
       phone: editStaff.phone,
       status: editStaff.status
-    }).eq('id', editStaff.id);
-    logAudit('STAFF_EDIT', `Updated ${editStaff.name} (${editStaff.id})`, 'Admin');
+    }).eq('id', editStaff.originalId);
+    if (newId !== editStaff.originalId) {
+      await supabase.from('attendance').update({ staff_id: newId, name: editStaff.name, dept: editStaff.dept }).eq('staff_id', editStaff.originalId);
+    }
+    logAudit('STAFF_EDIT', `Updated ${editStaff.name} (${newId})`, 'Admin');
     notify(`Updated ${editStaff.name}`);
     setEditStaff(null);
     syncData();
@@ -451,7 +456,7 @@ export default function App() {
                     <tr key={s.id}>
                       <td>{s.id}</td><td>{s.name}</td><td>{s.dept}</td><td>{s.title}</td><td>{s.phone || '-'}</td>
                       <td><span className={`pill ${s.status?.toLowerCase()}`}>{s.status}</span></td>
-                      <td style={{ display: 'flex', gap: 6 }}><button className="gold" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setEditStaff({ ...s })}>✏️ Edit</button><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => deleteStaff(s.id, s.name)}>🗑️ Delete</button></td>
+                      <td style={{ display: 'flex', gap: 6 }}><button className="gold" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setEditStaff({ ...s, originalId: s.id })}>✏️ Edit</button><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => deleteStaff(s.id, s.name)}>🗑️ Delete</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -616,6 +621,7 @@ export default function App() {
               <button className="crimson" style={{ padding: '2px 8px' }} onClick={() => setEditStaff(null)}>✕</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <input placeholder="Staff ID (e.g. CK-001)" value={editStaff.id} onChange={e => setEditStaff({ ...editStaff, id: e.target.value })} />
               <input placeholder="Full Name" value={editStaff.name} onChange={e => setEditStaff({ ...editStaff, name: e.target.value })} />
               <input placeholder="Department" value={editStaff.dept} onChange={e => setEditStaff({ ...editStaff, dept: e.target.value })} />
               <input placeholder="Job Title" value={editStaff.title} onChange={e => setEditStaff({ ...editStaff, title: e.target.value })} />
