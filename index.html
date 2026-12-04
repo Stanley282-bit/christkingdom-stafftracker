@@ -144,9 +144,9 @@
     <div class="header-right">
       <span class="apn-badge">MTN Private APN: Ready</span>
       <select id="roleSelect" onchange="switchRole(this.value)" title="Switch User Role">
-        <option value="Admin">Role: Administrator</option>
-        <option value="HR">Role: HR / Attendance Officer</option>
-        <option value="Staff">Role: Staff Member</option>
+        <option value="Staff" selected>Role: Staff Member</option>
+        <option value="HR">Role: HR / Attendance Officer (PIN)</option>
+        <option value="Admin">Role: Administrator (PIN)</option>
       </select>
     </div>
   </header>
@@ -307,7 +307,9 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    let currentRole = 'Admin';
+    let currentRole = 'Staff';
+    const ADMIN_PIN = '2026';
+    const HR_PIN = '2026';
     let workStart = '08:30';
     const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -347,6 +349,13 @@
     }
 
     function switchRole(role) {
+      if (role === 'Admin' || role === 'HR') {
+        const pin = prompt('Enter ' + role + ' PIN:');
+        if (pin !== (role === 'Admin' ? ADMIN_PIN : HR_PIN)) {
+          document.getElementById('roleSelect').value = currentRole;
+          return showToast('Invalid ' + role + ' PIN');
+        }
+      }
       currentRole = role;
       document.querySelectorAll('#mainNav button[data-roles]').forEach(btn => {
         const allowed = btn.dataset.roles.split(',');
@@ -390,7 +399,8 @@
             inTime: a.in_time, outTime: a.out_time || '-', status: a.status, facePhoto: a.face_photo
           }));
         }
-        renderAll();
+        document.querySelectorAll("#mainNav button[data-roles]").forEach(btn => btn.classList.add("hidden"));
+    renderAll();
       } catch (e) { console.log('Offline/local mode'); }
     }
 
