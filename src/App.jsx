@@ -42,6 +42,7 @@ export default function App() {
   const [newStaff, setNewStaff] = useState({ name: '', dept: '', title: '', phone: '', email: '', photo: '' });
   const [staffSearch, setStaffSearch] = useState('');
   const [myEmail, setMyEmail] = useState('');
+  const [adminProfile, setAdminProfile] = useState(() => JSON.parse(localStorage.getItem('ck_admin_profile') || '{"name":"Administrator","title":"System Administrator","dept":"Administration","email":"","photo":""}'));
   const [repFilter, setRepFilter] = useState('ALL');
   const [manualAtt, setManualAtt] = useState({ staffId: '', date: todayStr, inTime: '08:00', outTime: '18:00', status: 'Present' });
 
@@ -872,7 +873,7 @@ export default function App() {
           </>
         )}
         {tab === 'profile' && (() => {
-          const me = staffList.find(s => s.id === scanId) || { id: role === 'Admin' ? 'ADMIN' : 'GUEST', name: role === 'Admin' ? 'Administrator' : 'Staff Member', dept: 'Administration', title: role, phone: '', email: '', photo: '' };
+          const me = role === 'Admin' ? { id: 'ADMIN', ...adminProfile, email: adminProfile.email || localStorage.getItem('ck_user_email') || '' } : (staffList.find(s => s.id === scanId) || { id: 'GUEST', name: 'Staff Member', dept: 'General', title: 'Staff', phone: '', email: '', photo: '' });
           const presentIds = new Set(todayRecs.map(a => a.staff_id));
           const notSignedIn = staffList.filter(s => s.status === 'Active' && !presentIds.has(s.id));
           return (
@@ -887,7 +888,21 @@ export default function App() {
                     <p style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>Email: {me.email || 'Not set'} | Phone: {me.phone || 'Not set'}</p>
                   </div>
                 </div>
-                {me.id !== 'ADMIN' && me.id !== 'GUEST' && (
+                {me.id === 'ADMIN' ? (
+                  <div className="form-row">
+                    <input placeholder="Admin Name" value={adminProfile.name} onChange={e => setAdminProfile({ ...adminProfile, name: e.target.value })} />
+                    <input type="email" placeholder="Admin Email" value={adminProfile.email} onChange={e => setAdminProfile({ ...adminProfile, email: e.target.value })} />
+                    <button className="gold" onClick={() => { localStorage.setItem('ck_admin_profile', JSON.stringify(adminProfile)); notify('Admin profile saved!'); }}>Save Profile</button>
+                    <input type="file" accept="image/*" title="Update Admin Photo" onChange={e => {
+                      readPhotoFile(e.target.files[0], (p) => {
+                        const updated = { ...adminProfile, photo: p };
+                        setAdminProfile(updated);
+                        localStorage.setItem('ck_admin_profile', JSON.stringify(updated));
+                        notify('Admin profile picture updated!');
+                      });
+                    }} />
+                  </div>
+                ) : me.id !== 'GUEST' && (
                   <div className="form-row">
                     <input type="email" placeholder="Update Email" value={myEmail} onChange={e => setMyEmail(e.target.value)} />
                     <button className="gold" onClick={updateMyEmail}>Save Email</button>
