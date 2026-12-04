@@ -37,6 +37,7 @@ export default function App() {
   const [staffSearch, setStaffSearch] = useState('');
   const [myEmail, setMyEmail] = useState('');
   const [repFilter, setRepFilter] = useState('ALL');
+  const [manualAtt, setManualAtt] = useState({ staffId: '', date: todayStr, inTime: '08:00', outTime: '18:00', status: 'Present' });
 
   // Camera & Face Capture
   const [camActive, setCamActive] = useState(false);
@@ -275,6 +276,25 @@ export default function App() {
     logAudit('STAFF_EDIT', `Updated ${editStaff.name} (${newId})`, 'Admin');
     notify(`Updated ${editStaff.name}`);
     setEditStaff(null);
+    syncData();
+  };
+
+  const addManualAttendance = async () => {
+    const id = manualAtt.staffId || (staffList[0]?.id || '');
+    const staff = staffList.find(s => s.id === id);
+    if (!staff) return notify('Select a staff member');
+    if (!manualAtt.date) return notify('Select a date');
+    await supabase.from('attendance').insert([{
+      staff_id: staff.id,
+      name: staff.name,
+      dept: staff.dept,
+      date: manualAtt.date,
+      in_time: manualAtt.inTime || '08:00',
+      out_time: manualAtt.outTime || '-',
+      status: manualAtt.status
+    }]);
+    logAudit('MANUAL_ATTENDANCE', `Added ${staff.name} (${manualAtt.date})`, 'Admin');
+    notify(`Added attendance for ${staff.name} on ${manualAtt.date}`);
     syncData();
   };
 
@@ -555,6 +575,24 @@ export default function App() {
         )}
 
         {tab === 'reports' && role === 'Admin' && (
+          <>
+          <div className="card">
+            <div className="section-title"><span>📅 Add Staff Attendance (Today &amp; Previous Days)</span></div>
+            <div className="form-row">
+              <select value={manualAtt.staffId} onChange={e => setManualAtt({ ...manualAtt, staffId: e.target.value })}>
+                <option value="">Select Staff...</option>
+                {staffList.map(s => <option key={s.id} value={s.id}>{s.id} - {s.name}</option>)}
+              </select>
+              <input type="date" value={manualAtt.date} onChange={e => setManualAtt({ ...manualAtt, date: e.target.value })} />
+              <input type="time" value={manualAtt.inTime} onChange={e => setManualAtt({ ...manualAtt, inTime: e.target.value })} title="Clock In" />
+              <input type="time" value={manualAtt.outTime} onChange={e => setManualAtt({ ...manualAtt, outTime: e.target.value })} title="Clock Out" />
+              <select value={manualAtt.status} onChange={e => setManualAtt({ ...manualAtt, status: e.target.value })}>
+                <option value="Present">Present</option>
+                <option value="Late">Late</option>
+              </select>
+              <button className="gold" onClick={addManualAttendance}>➕ Add Attendance</button>
+            </div>
+          </div>
           <div className="card">
             <div className="section-title">
               <span>Attendance Reports &amp; CSV Export</span>
@@ -585,6 +623,7 @@ export default function App() {
               </table>
             </div>
           </div>
+          </>
         )}
 
         {tab === 'admin' && role === 'Admin' && (
