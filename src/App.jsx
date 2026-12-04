@@ -520,10 +520,18 @@ export default function App() {
           <>
             {role === 'Staff' && scanId && (
               <div className="card">
-                <div className="section-title"><span>📧 Add / Update My Email ({scanId})</span></div>
+                <div className="section-title"><span>👤 My Profile ({scanId})</span></div>
                 <div className="form-row">
                   <input type="email" placeholder="Enter your email address" value={myEmail} onChange={e => setMyEmail(e.target.value)} />
                   <button className="gold" onClick={updateMyEmail}>Save Email</button>
+                  <input type="file" accept="image/*" title="Upload Profile Picture" onChange={e => {
+                    readPhotoFile(e.target.files[0], async (p) => {
+                      await supabase.from('staff').update({ photo: p }).eq('id', scanId);
+                      logAudit('STAFF_PHOTO_UPDATE', `${scanId} updated profile photo`, 'Staff');
+                      notify('Profile picture updated!');
+                      syncData();
+                    });
+                  }} />
                 </div>
               </div>
             )}
