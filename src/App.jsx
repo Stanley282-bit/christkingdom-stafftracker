@@ -25,6 +25,7 @@ export default function App() {
   const [currentIp, setCurrentIp] = useState('');
   const [toast, setToast] = useState('');
   const [signedIn, setSignedIn] = useState(() => localStorage.getItem('ck_signed_in') === 'true');
+  const [installPrompt, setInstallPrompt] = useState(null);
 
   // Inputs & Modals
   const [scanId, setScanId] = useState(() => localStorage.getItem('ck_scan_id') || '');
@@ -58,6 +59,16 @@ export default function App() {
     const reader = new FileReader();
     reader.onload = (e) => cb(e.target.result);
     reader.readAsDataURL(file);
+  };
+
+  const handleInstallApp = async () => {
+    if (installPrompt) {
+      installPrompt.prompt();
+      const { outcome } = await installPrompt.userChoice;
+      if (outcome === 'accepted') setInstallPrompt(null);
+    } else {
+      notify('On iPhone: tap Share (⬆️) → Add to Home Screen. On Android: tap ⋮ → Install App.');
+    }
   };
 
   const notify = (msg) => {
@@ -97,9 +108,11 @@ export default function App() {
       .catch(() => {
         fetch('https://api.ipify.org?format=json').then(r => r.json()).then(d => setCurrentIp(d.ip)).catch(() => {});
       });
+    const onBeforeInstall = (e) => { e.preventDefault(); setInstallPrompt(e); };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
     syncData();
     const timer = setInterval(syncData, 10000);
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); window.removeEventListener('beforeinstallprompt', onBeforeInstall); };
   }, []);
 
   const isOnOfficeNetwork = (forRole = role) => {
@@ -424,6 +437,7 @@ export default function App() {
             />
             <button className="gold" onClick={handleLoginSubmit}>🔐 Sign In</button>
             <button className="sky" onClick={() => setShowSelfReg(!showSelfReg)}>➕ New Staff? Register on Phone</button>
+            <button className="gold" style={{ background: 'rgba(245, 158, 11, 0.16)', color: 'var(--gold-400)', border: '1px solid var(--gold-500)' }} onClick={handleInstallApp}>📲 Install App on Phone</button>
           </div>
 
           {showSelfReg && (
@@ -461,6 +475,7 @@ export default function App() {
           <span className="apn-badge">
             {approvedIp ? (approvedIp.split(',').map(s => s.trim()).includes(currentIp) ? 'Office Wi-Fi: Verified' : 'Outside Office Network') : 'Office Network'}
           </span>
+          <button className="sky" style={{ padding: '6px 10px', fontSize: '0.75rem' }} onClick={handleInstallApp}>📲 Install App</button>
           <span className="pill active">{role}</span>
           {!signedIn ? (
             <button className="gold" onClick={() => setLoginModal(true)}>🔐 Login</button>
