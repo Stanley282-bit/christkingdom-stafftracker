@@ -238,7 +238,7 @@
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>Staff ID</th><th>Name</th><th>Department</th><th>Clock In</th><th>Clock Out</th><th>Status</th></tr></thead>
+            <thead><tr><th>Photo</th><th>Staff ID</th><th>Name</th><th>Department</th><th>Clock In</th><th>Clock Out</th><th>Status</th></tr></thead>
             <tbody id="dashFeed"></tbody>
           </table>
         </div>
@@ -320,11 +320,19 @@
       <div class="card">
         <div class="section-title">
           <span>Attendance Reports &amp; CSV Export</span>
-          <button class="gold" onclick="exportCSV()">Export CSV</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="repFilterStatus" onchange="renderAll()">
+              <option value="ALL">All Statuses</option>
+              <option value="Present">Present Only</option>
+              <option value="Late">Late Only</option>
+              <option value="MISSING_OUT">Missing Clock-Out</option>
+            </select>
+            <button class="gold" onclick="exportCSV()">⬇ Export CSV</button>
+          </div>
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>Date</th><th>Staff ID</th><th>Name</th><th>Department</th><th>Clock In</th><th>Clock Out</th><th>Status</th></tr></thead>
+            <thead><tr><th>Photo</th><th>Date</th><th>Staff ID</th><th>Name</th><th>Department</th><th>Clock In</th><th>Clock Out</th><th>Status</th></tr></thead>
             <tbody id="reportTable"></tbody>
           </table>
         </div>
@@ -779,15 +787,27 @@
       document.getElementById('statAbsent').textContent = Math.max(0, activeCount - presentCount);
 
       document.getElementById('dashFeed').innerHTML = todayRecs.map(a => `
-        <tr><td>${a.id}</td><td>${a.name}</td><td>${a.dept}</td><td>${a.inTime}</td><td>${a.outTime}</td>
-        <td><span class="pill ${a.status.toLowerCase()}">${a.status}</span></td></tr>
-      `).join('') || '<tr><td colspan="6" style="color:var(--muted)">No attendance recorded today.</td></tr>';
+        <tr>
+          <td>${a.facePhoto ? `<img src="${a.facePhoto}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid var(--gold-400);" />` : '👤'}</td>
+          <td>${a.id}</td><td>${a.name}</td><td>${a.dept}</td><td>${a.inTime}</td><td>${a.outTime}</td>
+          <td><span class="pill ${a.status.toLowerCase()}">${a.status}</span></td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" style="color:var(--muted)">No attendance recorded today.</td></tr>';
 
       renderStaff();
-      document.getElementById('reportTable').innerHTML = attendance.map(a => `
-        <tr><td>${a.date}</td><td>${a.id}</td><td>${a.name}</td><td>${a.dept}</td><td>${a.inTime}</td><td>${a.outTime}</td>
-        <td><span class="pill ${a.status.toLowerCase()}">${a.status}</span></td></tr>
-      `).join('');
+      const repFilter = document.getElementById('repFilterStatus')?.value || 'ALL';
+      const filteredRep = attendance.filter(a => {
+        if (repFilter === 'ALL') return true;
+        if (repFilter === 'MISSING_OUT') return a.outTime === '-';
+        return a.status === repFilter;
+      });
+      document.getElementById('reportTable').innerHTML = filteredRep.map(a => `
+        <tr>
+          <td>${a.facePhoto ? `<img src="${a.facePhoto}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:1px solid var(--gold-400);" />` : '👤'}</td>
+          <td>${a.date}</td><td>${a.id}</td><td>${a.name}</td><td>${a.dept}</td><td>${a.inTime}</td><td>${a.outTime}</td>
+          <td><span class="pill ${a.status.toLowerCase()}">${a.status}</span></td>
+        </tr>
+      `).join('') || '<tr><td colspan="8" style="color:var(--muted)">No matching records.</td></tr>';
       renderAudit();
     }
 
