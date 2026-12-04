@@ -15,7 +15,9 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState([
     { time: new Date().toLocaleTimeString(), actor: 'System', action: 'INIT', details: 'React + Supabase StaffTracker initialized' }
   ]);
-  const [workStart, setWorkStart] = useState('08:30');
+  const [workStart, setWorkStart] = useState(() => localStorage.getItem('ck_work_start') || '08:30');
+  const [graceMins, setGraceMins] = useState(() => Number(localStorage.getItem('ck_grace_mins') || 15));
+  const [idCardStaff, setIdCardStaff] = useState(null);
   const [approvedIp, setApprovedIp] = useState(() => localStorage.getItem('ck_office_ip') || '102.88.166.9');
   const [currentIp, setCurrentIp] = useState('');
   const [toast, setToast] = useState('');
@@ -138,7 +140,9 @@ export default function App() {
 
     if (type === 'IN') {
       if (existing) return notify(`Duplicate Clock-In blocked for ${staff.name}`);
-      const status = timeStr > workStart ? 'Late' : 'Present';
+      const [wh, wm] = workStart.split(':').map(Number);
+      const [ch, cm] = timeStr.split(':').map(Number);
+      const status = (ch * 60 + cm) > (wh * 60 + wm + Number(graceMins)) ? 'Late' : 'Present';
       await supabase.from('attendance').insert([{
         staff_id: staff.id, name: staff.name, dept: staff.dept,
         date: todayStr, in_time: timeStr, out_time: '-', status, face_photo: facePhoto
@@ -391,12 +395,13 @@ export default function App() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table>
-                <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Title</th><th>Phone</th><th>Status</th></tr></thead>
+                <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Title</th><th>Phone</th><th>Status</th><th>Badge</th></tr></thead>
                 <tbody>
                   {staffList.filter(s => s.name.toLowerCase().includes(staffSearch.toLowerCase()) || s.id.toLowerCase().includes(staffSearch.toLowerCase())).map(s => (
                     <tr key={s.id}>
                       <td>{s.id}</td><td>{s.name}</td><td>{s.dept}</td><td>{s.title}</td><td>{s.phone || '-'}</td>
                       <td><span className={`pill ${s.status?.toLowerCase()}`}>{s.status}</span></td>
+                      <td><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -437,6 +442,21 @@ export default function App() {
         )}
 
         {tab === 'admin' && role === 'Admin' && (
+          <>
+          <div className="card">
+            <div className="section-title"><span>Shift &amp; Grace Period Rules</span></div>
+            <div className="form-row">
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                Work Start:
+                <input type="time" value={workStart} onChange={e => { setWorkStart(e.target.value); localStorage.setItem('ck_work_start', e.target.value); }} />
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                Grace Period (mins):
+                <input type="number" min="0" max="120" value={graceMins} onChange={e => { setGraceMins(Number(e.target.value)); localStorage.setItem('ck_grace_mins', e.target.value); }} style={{ maxWidth: 90 }} />
+              </label>
+              <button className="gold" onClick={() => { logAudit('RULES_UPDATE', `Start: ${workStart}, Grace: ${graceMins}m`); notify('Shift & Grace Period saved'); }}>Save Rules</button>
+            </div>
+          </div>
           <div className="card">
             <div className="section-title"><span>System Audit Trail</span></div>
             <div style={{ overflowX: 'auto' }}>
@@ -450,6 +470,7 @@ export default function App() {
               </table>
             </div>
           </div>
+          </>
         )}
       </main>
 
@@ -492,6 +513,25 @@ export default function App() {
               <input value={modalCred} onChange={e => setModalCred(e.target.value)} placeholder="Staff ID / Phone (or PIN for Admin)" />
               <button className="gold" onClick={handleLoginSubmit}>Sign In</button>
             </div>
+          </div>
+        </div>
+      )}
+      {idCardStaff && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(16,20,51,0.88)', zIndex: 210, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="card" style={{ width: '100%', maxWidth: 340, border: '2px solid var(--gold-400)', textAlign: 'center', background: '#101433' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button className="crimson" style={{ padding: '2px 8px' }} onClick={() => setIdCardStaff(null)}>✕</button>
+            </div>
+            <img src="/logo.png" alt="Logo" style={{ width: 56, height: 56, borderRadius: '50%', border: '2px solid var(--gold-400)', background: '#fff', marginBottom: 8 }} />
+            <h3 style={{ color: 'var(--gold-400)', fontSize: '1rem' }}>ChristKingdom Ministries</h3>
+            <p style={{ color: 'var(--muted)', fontSize: '0.75rem', marginBottom: 12 }}>Throne of Grace &bull; Official Staff ID</p>
+            <div style={{ background: '#fff', display: 'inline-block', padding: 10, borderRadius: 12, marginBottom: 12 }}>
+              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(idCardStaff.id)}`} alt="QR Code" style={{ display: 'block', width: 150, height: 150 }} />
+            </div>
+            <h2 style={{ color: '#fff', fontSize: '1.15rem' }}>{idCardStaff.name}</h2>
+            <p style={{ color: 'var(--gold-400)', fontWeight: 700, fontSize: '0.9rem' }}>{idCardStaff.id}</p>
+            <p style={{ color: 'var(--muted)', fontSize: '0.82rem', marginBottom: 14 }}>{idCardStaff.title} &bull; {idCardStaff.dept}</p>
+            <button className="gold" style={{ width: '100%' }} onClick={() => window.print()}>🖨️ Print ID Card</button>
           </div>
         </div>
       )}
