@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://christkingdom-stafftracker.vercel.app/sitemap.xml
