@@ -194,6 +194,15 @@ export default function App() {
     notify('Face captured! Click Clock In or Clock Out.');
   };
 
+  const deleteStaff = async (id, name) => {
+    if (!window.confirm(`Delete ${name} (${id})?`)) return;
+    await supabase.from('attendance').delete().eq('staff_id', id);
+    await supabase.from('staff').delete().eq('id', id);
+    logAudit('STAFF_DELETE', `Deleted ${name} (${id})`, 'Admin');
+    notify(`Deleted ${name}`);
+    syncData();
+  };
+
   const exportCSV = () => {
     const rows = [['Date', 'Staff ID', 'Name', 'Department', 'Clock In', 'Clock Out', 'Status']];
     attendance.forEach(a => rows.push([a.date, a.staff_id, a.name, a.dept, a.in_time, a.out_time, a.status]));
@@ -312,7 +321,7 @@ export default function App() {
           <>
             <button className={tab === 'staff' ? 'active' : ''} onClick={() => setTab('staff')}>Staff Directory</button>
             <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>Reports &amp; CSV</button>
-            <button className={tab === 'admin' ? 'active' : ''} onClick={() => setTab('admin')}>Admin &amp; Audit</button>
+            <button className={tab === 'admin' ? 'active' : ''} onClick={() => setTab('admin')}>⚙️ Settings</button>
           </>
         )}
       </nav>
@@ -403,7 +412,7 @@ export default function App() {
                     <tr key={s.id}>
                       <td>{s.id}</td><td>{s.name}</td><td>{s.dept}</td><td>{s.title}</td><td>{s.phone || '-'}</td>
                       <td><span className={`pill ${s.status?.toLowerCase()}`}>{s.status}</span></td>
-                      <td><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button></td>
+                      <td style={{ display: 'flex', gap: 6 }}><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => deleteStaff(s.id, s.name)}>🗑️ Delete</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -457,6 +466,10 @@ export default function App() {
                 <input type="number" min="0" max="120" value={graceMins} onChange={e => { setGraceMins(Number(e.target.value)); localStorage.setItem('ck_grace_mins', e.target.value); }} style={{ maxWidth: 90 }} />
               </label>
               <button className="gold" onClick={() => { logAudit('RULES_UPDATE', `Start: ${workStart}, Grace: ${graceMins}m`); notify('Shift & Grace Period saved'); }}>Save Rules</button>
+            </div>
+            <div className="form-row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+              <input value={approvedIp} onChange={e => setApprovedIp(e.target.value)} placeholder="Church Wi-Fi Public IP (e.g. 102.88.166.9)" />
+              <button className="sky" onClick={() => { localStorage.setItem('ck_office_ip', approvedIp); logAudit('WIFI_LOCK', `Set Church Wi-Fi IP to ${approvedIp}`); notify('Church Wi-Fi IP saved'); }}>🔒 Save Church Wi-Fi IP</button>
             </div>
           </div>
           <div className="card">
