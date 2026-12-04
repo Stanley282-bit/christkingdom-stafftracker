@@ -218,6 +218,24 @@ export default function App() {
     notify('Face captured! Click Clock In or Clock Out.');
   };
 
+  const handleAddStaffManual = async () => {
+    if (!newStaff.name.trim()) return notify('Full Name is required');
+    const id = 'CK-' + String(staffList.length + 1).padStart(3, '0');
+    const record = {
+      id,
+      name: newStaff.name.trim(),
+      dept: newStaff.dept.trim() || 'General',
+      title: newStaff.title.trim() || 'Staff',
+      phone: newStaff.phone?.trim() || '',
+      status: 'Active'
+    };
+    await supabase.from('staff').insert([record]);
+    setNewStaff({ name: '', dept: '', title: '', phone: '' });
+    logAudit('STAFF_ADD', `Manually added ${record.name} (${id})`, 'Admin');
+    notify(`Added ${record.name} (${id})`);
+    syncData();
+  };
+
   const saveEditStaff = async () => {
     if (!editStaff) return;
     const newId = editStaff.id.trim().toUpperCase();
@@ -468,6 +486,17 @@ export default function App() {
         )}
 
         {tab === 'staff' && role === 'Admin' && (
+          <>
+          <div className="card">
+            <div className="section-title"><span>➕ Add Staff Manually</span></div>
+            <div className="form-row">
+              <input placeholder="Full Name" value={newStaff.name} onChange={e => setNewStaff({ ...newStaff, name: e.target.value })} />
+              <input placeholder="Department" value={newStaff.dept} onChange={e => setNewStaff({ ...newStaff, dept: e.target.value })} />
+              <input placeholder="Job Title" value={newStaff.title} onChange={e => setNewStaff({ ...newStaff, title: e.target.value })} />
+              <input placeholder="Phone Number" value={newStaff.phone || ''} onChange={e => setNewStaff({ ...newStaff, phone: e.target.value })} />
+              <button className="gold" onClick={handleAddStaffManual}>➕ Add Staff</button>
+            </div>
+          </div>
           <div className="card">
             <div className="section-title">
               <span>Staff Directory</span>
@@ -488,6 +517,7 @@ export default function App() {
               </table>
             </div>
           </div>
+          </>
         )}
 
         {tab === 'reports' && role === 'Admin' && (
