@@ -207,7 +207,6 @@
       <span class="apn-badge">MTN Private APN: Ready</span>
       <select id="roleSelect" onchange="switchRole(this.value)" title="Switch User Role">
         <option value="Staff" selected>Role: Staff Member</option>
-        <option value="HR">Role: HR / Attendance Officer (PIN)</option>
         <option value="Admin">Role: Administrator (PIN)</option>
       </select>
       <button id="loginBtn" class="gold" onclick="openLoginPrompt()">🔐 Login</button>
@@ -218,8 +217,8 @@
   <nav id="mainNav">
     <button class="active" onclick="showTab('dashboard', this)">Dashboard</button>
     <button onclick="showTab('attendance', this)">QR / Clock-In</button>
-    <button onclick="showTab('staff', this)" data-roles="Admin,HR">Staff Directory</button>
-    <button onclick="showTab('reports', this)" data-roles="Admin,HR">Reports &amp; CSV</button>
+    <button onclick="showTab('staff', this)" data-roles="Admin">Staff Directory</button>
+    <button onclick="showTab('reports', this)" data-roles="Admin">Reports &amp; CSV</button>
     <button onclick="showTab('admin', this)" data-roles="Admin">Admin &amp; Audit</button>
   </nav>
 
@@ -889,7 +888,6 @@
       <div style="display:flex;flex-direction:column;gap:10px;">
         <select id="modalRole">
           <option value="Staff">Staff Member</option>
-          <option value="HR">HR / Attendance Officer</option>
           <option value="Admin">Administrator</option>
         </select>
         <input type="text" id="modalCred" placeholder="Staff ID / Phone (or PIN for Admin/HR)" />
