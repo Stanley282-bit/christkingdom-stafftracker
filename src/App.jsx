@@ -32,8 +32,8 @@ export default function App() {
   const [modalRole, setModalRole] = useState('Staff');
   const [modalCred, setModalCred] = useState('');
   const [showSelfReg, setShowSelfReg] = useState(false);
-  const [regForm, setRegForm] = useState({ name: '', dept: '', title: '', phone: '' });
-  const [newStaff, setNewStaff] = useState({ name: '', dept: '', title: '' });
+  const [regForm, setRegForm] = useState({ name: '', dept: '', title: '', phone: '', email: '' });
+  const [newStaff, setNewStaff] = useState({ name: '', dept: '', title: '', phone: '', email: '' });
   const [staffSearch, setStaffSearch] = useState('');
   const [repFilter, setRepFilter] = useState('ALL');
 
@@ -114,7 +114,7 @@ export default function App() {
     } else {
       if (!isOnOfficeNetwork('Staff')) return;
       const q = modalCred.trim().toLowerCase();
-      const found = staffList.find(s => s.id.toLowerCase() === q || (s.phone && s.phone.toLowerCase() === q));
+      const found = staffList.find(s => s.id.toLowerCase() === q || (s.phone && s.phone.toLowerCase() === q) || (s.email && s.email.toLowerCase() === q));
       if (!found) return notify('Staff not found. Please register.');
       setScanId(found.id);
       setRole('Staff');
@@ -143,13 +143,15 @@ export default function App() {
 
   const handleSelfRegister = async () => {
     if (!isOnOfficeNetwork()) return;
-    if (!regForm.name || !regForm.phone) return notify('Name and Phone are required');
+    if (!regForm.name || !regForm.phone || !regForm.email) return notify('Name, Phone, and Email are required');
+    const emailClean = regForm.email.trim().toLowerCase();
+    if (staffList.some(s => s.email && s.email.toLowerCase() === emailClean)) return notify('Email already registered to another staff member');
     const id = 'CK-' + String(staffList.length + 1).padStart(3, '0');
-    const record = { id, name: regForm.name, dept: regForm.dept || 'General', title: regForm.title || 'Staff', phone: regForm.phone, status: 'Active' };
+    const record = { id, name: regForm.name, dept: regForm.dept || 'General', title: regForm.title || 'Staff', phone: regForm.phone, email: emailClean, status: 'Active' };
     await supabase.from('staff').insert([record]);
     setScanId(id);
     setShowSelfReg(false);
-    setRegForm({ name: '', dept: '', title: '', phone: '' });
+    setRegForm({ name: '', dept: '', title: '', phone: '', email: '' });
     logAudit('SELF_REGISTER', `${record.name} (${id}) registered via phone`);
     notify(`Registered! Your Staff ID is ${id}`);
     syncData();
@@ -221,6 +223,8 @@ export default function App() {
 
   const handleAddStaffManual = async () => {
     if (!newStaff.name.trim()) return notify('Full Name is required');
+    const emailClean = (newStaff.email || '').trim().toLowerCase();
+    if (emailClean && staffList.some(s => s.email && s.email.toLowerCase() === emailClean)) return notify('Email already registered to another staff member');
     const id = 'CK-' + String(staffList.length + 1).padStart(3, '0');
     const record = {
       id,
@@ -228,10 +232,11 @@ export default function App() {
       dept: newStaff.dept.trim() || 'General',
       title: newStaff.title.trim() || 'Staff',
       phone: newStaff.phone?.trim() || '',
+      email: emailClean,
       status: 'Active'
     };
     await supabase.from('staff').insert([record]);
-    setNewStaff({ name: '', dept: '', title: '', phone: '' });
+    setNewStaff({ name: '', dept: '', title: '', phone: '', email: '' });
     logAudit('STAFF_ADD', `Manually added ${record.name} (${id})`, 'Admin');
     notify(`Added ${record.name} (${id})`);
     syncData();
@@ -246,6 +251,7 @@ export default function App() {
       dept: editStaff.dept,
       title: editStaff.title,
       phone: editStaff.phone,
+      email: (editStaff.email || '').trim().toLowerCase(),
       status: editStaff.status
     }).eq('id', editStaff.originalId);
     if (newId !== editStaff.originalId) {
@@ -353,7 +359,7 @@ export default function App() {
               value={modalCred}
               onChange={e => setModalCred(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleLoginSubmit()}
-              placeholder={modalRole === 'Admin' ? 'Enter Admin PIN' : 'Enter Staff ID (e.g. CK-001) or Phone'}
+              placeholder={modalRole === 'Admin' ? 'Enter Admin PIN' : 'Enter Staff ID, Email, or Phone'}
             />
             <button className="gold" onClick={handleLoginSubmit}>🔐 Sign In</button>
             <button className="sky" onClick={() => setShowSelfReg(!showSelfReg)}>➕ New Staff? Register on Phone</button>
@@ -365,6 +371,7 @@ export default function App() {
               <input placeholder="Department" value={regForm.dept} onChange={e => setRegForm({ ...regForm, dept: e.target.value })} />
               <input placeholder="Job Title" value={regForm.title} onChange={e => setRegForm({ ...regForm, title: e.target.value })} />
               <input placeholder="Phone Number" value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })} />
+              <input type="email" placeholder="Email Address" value={regForm.email} onChange={e => setRegForm({ ...regForm, email: e.target.value })} />
               <button className="gold" onClick={handleSelfRegister}>Complete Registration</button>
             </div>
           )}
@@ -458,6 +465,7 @@ export default function App() {
                   <input placeholder="Department" value={regForm.dept} onChange={e => setRegForm({ ...regForm, dept: e.target.value })} />
                   <input placeholder="Job Title" value={regForm.title} onChange={e => setRegForm({ ...regForm, title: e.target.value })} />
                   <input placeholder="Phone Number" value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })} />
+              <input type="email" placeholder="Email Address" value={regForm.email} onChange={e => setRegForm({ ...regForm, email: e.target.value })} />
                   <button className="gold" onClick={handleSelfRegister}>Complete Registration</button>
                 </div>
               )}
@@ -495,6 +503,7 @@ export default function App() {
               <input placeholder="Department" value={newStaff.dept} onChange={e => setNewStaff({ ...newStaff, dept: e.target.value })} />
               <input placeholder="Job Title" value={newStaff.title} onChange={e => setNewStaff({ ...newStaff, title: e.target.value })} />
               <input placeholder="Phone Number" value={newStaff.phone || ''} onChange={e => setNewStaff({ ...newStaff, phone: e.target.value })} />
+              <input type="email" placeholder="Email Address" value={newStaff.email || ''} onChange={e => setNewStaff({ ...newStaff, email: e.target.value })} />
               <button className="gold" onClick={handleAddStaffManual}>➕ Add Staff</button>
             </div>
           </div>
@@ -505,11 +514,11 @@ export default function App() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table>
-                <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Title</th><th>Phone</th><th>Status</th><th>Badge</th></tr></thead>
+                <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Title</th><th>Phone</th><th>Email</th><th>Status</th><th>Badge</th></tr></thead>
                 <tbody>
                   {staffList.filter(s => s.name.toLowerCase().includes(staffSearch.toLowerCase()) || s.id.toLowerCase().includes(staffSearch.toLowerCase())).map(s => (
                     <tr key={s.id}>
-                      <td>{s.id}</td><td>{s.name}</td><td>{s.dept}</td><td>{s.title}</td><td>{s.phone || '-'}</td>
+                      <td>{s.id}</td><td>{s.name}</td><td>{s.dept}</td><td>{s.title}</td><td>{s.phone || '-'}</td><td>{s.email || '-'}</td>
                       <td><span className={`pill ${s.status?.toLowerCase()}`}>{s.status}</span></td>
                       <td style={{ display: 'flex', gap: 6 }}><button className="gold" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setEditStaff({ ...s, originalId: s.id })}>✏️ Edit</button><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => deleteStaff(s.id, s.name)}>🗑️ Delete</button></td>
                     </tr>
@@ -688,6 +697,7 @@ export default function App() {
               <input placeholder="Department" value={editStaff.dept} onChange={e => setEditStaff({ ...editStaff, dept: e.target.value })} />
               <input placeholder="Job Title" value={editStaff.title} onChange={e => setEditStaff({ ...editStaff, title: e.target.value })} />
               <input placeholder="Phone" value={editStaff.phone || ''} onChange={e => setEditStaff({ ...editStaff, phone: e.target.value })} />
+              <input type="email" placeholder="Email" value={editStaff.email || ''} onChange={e => setEditStaff({ ...editStaff, email: e.target.value })} />
               <select value={editStaff.status} onChange={e => setEditStaff({ ...editStaff, status: e.target.value })}>
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
