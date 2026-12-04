@@ -8,7 +8,7 @@ const ADMIN_PIN = '2027';
 
 export default function App() {
   const todayStr = new Date().toISOString().slice(0, 10);
-  const [role, setRole] = useState('Staff');
+  const [role, setRole] = useState(() => localStorage.getItem('ck_role') || 'Staff');
   const [tab, setTab] = useState('dashboard');
   const [staffList, setStaffList] = useState([]);
   const [attendance, setAttendance] = useState([]);
@@ -22,10 +22,10 @@ export default function App() {
   const [approvedIp, setApprovedIp] = useState(() => localStorage.getItem('ck_office_ip') || '102.88.166.9');
   const [currentIp, setCurrentIp] = useState('');
   const [toast, setToast] = useState('');
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState(() => localStorage.getItem('ck_signed_in') === 'true');
 
   // Inputs & Modals
-  const [scanId, setScanId] = useState('');
+  const [scanId, setScanId] = useState(() => localStorage.getItem('ck_scan_id') || '');
   const [loginModal, setLoginModal] = useState(false);
   const [modalRole, setModalRole] = useState('Staff');
   const [modalCred, setModalCred] = useState('');
@@ -103,6 +103,8 @@ export default function App() {
       if (modalCred !== ADMIN_PIN) return notify('Invalid Admin PIN');
       setRole('Admin');
       setSignedIn(true);
+      localStorage.setItem('ck_role', 'Admin');
+      localStorage.setItem('ck_signed_in', 'true');
       setLoginModal(false);
       setModalCred('');
       logAudit('LOGIN', 'Admin signed in', 'Admin');
@@ -115,6 +117,9 @@ export default function App() {
       setScanId(found.id);
       setRole('Staff');
       setSignedIn(true);
+      localStorage.setItem('ck_scan_id', found.id);
+      localStorage.setItem('ck_role', 'Staff');
+      localStorage.setItem('ck_signed_in', 'true');
       setLoginModal(false);
       setModalCred('');
       logAudit('PHONE_LOGIN', `${found.name} (${found.id})`, 'Staff');
@@ -126,6 +131,9 @@ export default function App() {
     setRole('Staff');
     setSignedIn(false);
     setScanId('');
+    localStorage.removeItem('ck_role');
+    localStorage.removeItem('ck_signed_in');
+    localStorage.removeItem('ck_scan_id');
     setTab('dashboard');
     logAudit('SIGN_OUT', 'User signed out');
     notify('Signed out');
