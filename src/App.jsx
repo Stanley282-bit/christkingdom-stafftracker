@@ -233,6 +233,49 @@ export default function App() {
   const lateCount = todayRecs.filter(a => a.status === 'Late').length;
   const filteredRep = attendance.filter(a => repFilter === 'ALL' ? true : repFilter === 'MISSING_OUT' ? a.out_time === '-' : a.status === repFilter);
 
+  if (!signedIn) {
+    return (
+      <div className="app-shell" style={{ alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <div className="card" style={{ width: '100%', maxWidth: 420, border: '2px solid var(--gold-500)', textAlign: 'center' }}>
+          <img src="/logo.png" alt="Throne of Grace Logo" style={{ width: 84, height: 84, borderRadius: '50%', border: '2px solid var(--gold-400)', background: '#fff', marginBottom: 12 }} />
+          <h1 style={{ fontSize: '1.35rem', color: 'var(--gold-400)', marginBottom: 4 }}>ChristKingdom StaffTracker</h1>
+          <p style={{ fontSize: '0.82rem', color: 'var(--muted)', marginBottom: 18 }}>The Blessed Jesus Christ Kingdom Mission &bull; Throne of Grace</p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left' }}>
+            <select value={modalRole} onChange={e => setModalRole(e.target.value)}>
+              <option value="Staff">Staff Member</option>
+              <option value="Admin">Administrator</option>
+            </select>
+            <input
+              type={modalRole === 'Admin' ? 'password' : 'text'}
+              value={modalCred}
+              onChange={e => setModalCred(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleLoginSubmit()}
+              placeholder={modalRole === 'Admin' ? 'Enter Admin PIN' : 'Enter Staff ID (e.g. CK-001) or Phone'}
+            />
+            <button className="gold" onClick={handleLoginSubmit}>🔐 Sign In</button>
+            <button className="sky" onClick={() => setShowSelfReg(!showSelfReg)}>➕ New Staff? Register on Phone</button>
+          </div>
+
+          {showSelfReg && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
+              <input placeholder="Full Name" value={regForm.name} onChange={e => setRegForm({ ...regForm, name: e.target.value })} />
+              <input placeholder="Department" value={regForm.dept} onChange={e => setRegForm({ ...regForm, dept: e.target.value })} />
+              <input placeholder="Job Title" value={regForm.title} onChange={e => setRegForm({ ...regForm, title: e.target.value })} />
+              <input placeholder="Phone Number" value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })} />
+              <button className="gold" onClick={handleSelfRegister}>Complete Registration</button>
+            </div>
+          )}
+
+          <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 16 }}>
+            Office Network: {approvedIp ? (currentIp === approvedIp ? '✅ Verified' : '🔒 Office Wi-Fi Required') : 'Ready'}
+          </p>
+        </div>
+        {toast && <div className="toast">{toast}</div>}
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       <header>
