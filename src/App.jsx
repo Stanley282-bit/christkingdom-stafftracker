@@ -76,9 +76,10 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  const isOnOfficeNetwork = () => {
+  const isOnOfficeNetwork = (forRole = role) => {
+    if (forRole === 'Admin') return true;
     if (!approvedIp || currentIp === approvedIp) return true;
-    notify('Blocked: Connect to Office Wi-Fi (102.88.166.9) to continue');
+    notify('Blocked: Staff must connect to Church Wi-Fi (102.88.166.9)');
     return false;
   };
 
@@ -92,6 +93,7 @@ export default function App() {
       logAudit('LOGIN', 'Admin signed in', 'Admin');
       notify('Signed in as Administrator');
     } else {
+      if (!isOnOfficeNetwork('Staff')) return;
       const q = modalCred.trim().toLowerCase();
       const found = staffList.find(s => s.id.toLowerCase() === q || (s.phone && s.phone.toLowerCase() === q));
       if (!found) return notify('Staff not found. Please register.');
