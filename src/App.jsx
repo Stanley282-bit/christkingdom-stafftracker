@@ -107,6 +107,7 @@ export default function App() {
           city: d.city || 'Unknown',
           region: d.region || '',
           country: d.country_name || 'Unknown',
+          email: localStorage.getItem('ck_user_email') || 'Guest',
           device
         }]).then(() => {});
       })
@@ -163,6 +164,7 @@ export default function App() {
       setSignedIn(true);
       localStorage.setItem('ck_role', 'Admin');
       localStorage.setItem('ck_signed_in', 'true');
+      localStorage.setItem('ck_user_email', modalRole === 'Admin' ? adminEmail.trim().toLowerCase() : (staffList.find(s => s.id === scanId)?.email || ''));
       setLoginModal(false);
       setModalCred('');
       logAudit('LOGIN', `Admin (${adminEmail.trim().toLowerCase()}) signed in`, 'Admin');
@@ -179,6 +181,7 @@ export default function App() {
       localStorage.setItem('ck_scan_id', found.id);
       localStorage.setItem('ck_role', 'Staff');
       localStorage.setItem('ck_signed_in', 'true');
+      localStorage.setItem('ck_user_email', modalRole === 'Admin' ? adminEmail.trim().toLowerCase() : (staffList.find(s => s.id === scanId)?.email || ''));
       setLoginModal(false);
       setModalCred('');
       logAudit('PHONE_LOGIN', `${found.name} (${found.id})`, 'Staff');
@@ -837,17 +840,18 @@ export default function App() {
             <div className="section-title"><span>🌍 Site Visitors &amp; Locations</span><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={clearVisitors}>🧹 Clear Logs</button></div>
             <div style={{ overflowX: 'auto' }}>
               <table>
-                <thead><tr><th>Time</th><th>IP Address</th><th>Location</th><th>Device</th></tr></thead>
+                <thead><tr><th>Time</th><th>Email / Gmail</th><th>IP Address</th><th>Location</th><th>Device</th></tr></thead>
                 <tbody>
                   {visitors.map((v, i) => (
                     <tr key={i}>
                       <td>{new Date(v.visited_at).toLocaleString()}</td>
+                      <td>{v.email || 'Guest'}</td>
                       <td>{v.ip}</td>
                       <td>{[v.city, v.region, v.country].filter(Boolean).join(', ')}</td>
                       <td>{v.device}</td>
                     </tr>
                   ))}
-                  {visitors.length === 0 && <tr><td colSpan="4" style={{ color: 'var(--muted)' }}>No visitor logs yet.</td></tr>}
+                  {visitors.length === 0 && <tr><td colSpan="5" style={{ color: 'var(--muted)' }}>No visitor logs yet.</td></tr>}
                 </tbody>
               </table>
             </div>
