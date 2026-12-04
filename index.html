@@ -185,6 +185,23 @@
     <!-- QR / ATTENDANCE -->
     <section id="tab-attendance" class="hidden">
       <div class="card" style="margin-bottom:16px;">
+        <div class="section-title"><span>Staff Phone Login &amp; Self-Registration</span></div>
+        <div class="form-row">
+          <input type="text" id="loginInput" placeholder="Login with Staff ID (e.g. CK-001) or Phone" />
+          <button class="gold" onclick="phoneLogin()">📱 Login</button>
+          <button class="sky" onclick="document.getElementById('selfRegBox').classList.toggle('hidden')">➕ New Staff? Register</button>
+        </div>
+        <div id="selfRegBox" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <div class="form-row">
+            <input type="text" id="regName" placeholder="Full Name" />
+            <input type="text" id="regDept" placeholder="Department" />
+            <input type="text" id="regTitle" placeholder="Job Title" />
+            <input type="text" id="regPhone" placeholder="Phone Number" />
+            <button class="gold" onclick="selfRegister()">Complete Registration</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
         <div class="section-title"><span>QR / Phone Camera &amp; Face Capture Station</span></div>
         <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;">
           Scan a QR/Barcode with your phone camera, capture a face verification photo, or enter a Staff ID manually.
@@ -340,7 +357,105 @@
       document.getElementById('tab-' + tabId).classList.remove('hidden');
       document.querySelectorAll('#mainNav button').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
+      const SUPA_URL = 'https://kbssycdbijbnfjxtzjch.supabase.co';
+    const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtic3N5Y2RiaWpibmZqeHR6amNoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTU3MjUsImV4cCI6MjExMTk3MTcyNX0.OksszgMJT1KN3KRHzq6LQ0e1RAsEwajgWBrhFd96hYU';
+    const supaHeaders = {
+      'apikey': SUPA_KEY,
+      'Authorization': 'Bearer ' + SUPA_KEY,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation'
+    };
+
+    let lastFaceData = null;
+
+    async function syncFromSupabase() {
+      try {
+        const [sRes, aRes] = await Promise.all([
+          fetch(`${SUPA_URL}/rest/v1/staff?select=*&order=id.asc`, { headers: supaHeaders }),
+          fetch(`${SUPA_URL}/rest/v1/attendance?select=*&order=created_at.desc&limit=100`, { headers: supaHeaders })
+        ]);
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          if (sData.length) staffList = sData;
+        }
+        if (aRes.ok) {
+          const aData = await aRes.json();
+          attendance = aData.map(a => ({
+            date: a.date, id: a.staff_id, name: a.name, dept: a.dept,
+            inTime: a.in_time, outTime: a.out_time || '-', status: a.status, facePhoto: a.face_photo
+          }));
+        }
+        renderAll();
+      } catch (e) { console.log('Offline/local mode'); }
+    }
+
+    async function phoneLogin() {
+      const q = document.getElementById('loginInput').value.trim().toLowerCase();
+      if (!q) return showToast('Enter Staff ID or Phone');
+      const found = staffList.find(s => s.id.toLowerCase() === q || (s.phone && s.phone.toLowerCase() === q));
+      if (!found) return showToast('Staff not found. Please register.');
+      document.getElementById('scanInput').value = found.id;
+      showToast('Logged in as ' + found.name + ' (' + found.id + ')');
+      logAudit('PHONE_LOGIN', found.name + ' (' + found.id + ')');
+    }
+
+    async function selfRegister() {
+      const name = document.getElementById('regName').value.trim();
+      const dept = document.getElementById('regDept').value.trim() || 'General';
+      const title = document.getElementById('regTitle').value.trim() || 'Staff';
+      const phone = document.getElementById('regPhone').value.trim();
+      if (!name || !phone) return showToast('Name and Phone are required');
+      const id = 'CK-' + String(staffList.length + 1).padStart(3, '0');
+      const newStaff = { id, name, dept, title, phone, status: 'Active' };
+      staffList.push(newStaff);
+      document.getElementById('scanInput').value = id;
+      document.getElementById('selfRegBox').classList.add('hidden');
+      try {
+        await fetch(`${SUPA_URL}/rest/v1/staff`, { method: 'POST', headers: supaHeaders, body: JSON.stringify(newStaff) });
+      } catch {}
+      logAudit('SELF_REGISTER', `${name} (${id}) registered via phone`);
+      saveState();
       renderAll();
+      showToast('Registered! Your Staff ID is ' + id);
+    }
+
+    const origHandleScan = handleScan;
+    handleScan = async function(type) {
+      const id = document.getElementById('scanInput').value.trim().toUpperCase();
+      const staff = staffList.find(s => s.id === id);
+      origHandleScan(type);
+      if (!staff || staff.status !== 'Active') return;
+      const rec = attendance.find(a => a.id === id && a.date === todayStr);
+      if (type === 'IN' && rec) {
+        try {
+          await fetch(`${SUPA_URL}/rest/v1/attendance`, {
+            method: 'POST', headers: supaHeaders,
+            body: JSON.stringify({
+              staff_id: staff.id, name: staff.name, dept: staff.dept,
+              date: todayStr, in_time: rec.inTime, out_time: '-', status: rec.status, face_photo: lastFaceData
+            })
+          });
+          lastFaceData = null;
+        } catch {}
+      } else if (type === 'OUT' && rec) {
+        try {
+          await fetch(`${SUPA_URL}/rest/v1/attendance?staff_id=eq.${staff.id}&date=eq.${todayStr}`, {
+            method: 'PATCH', headers: supaHeaders,
+            body: JSON.stringify({ out_time: rec.outTime })
+          });
+        } catch {}
+      }
+    };
+
+    const origCaptureFace = captureFace;
+    captureFace = function() {
+      origCaptureFace();
+      lastFaceData = document.getElementById('faceCanvas').toDataURL('image/jpeg', 0.5);
+    };
+
+    syncFromSupabase();
+    setInterval(syncFromSupabase, 10000);
+    renderAll();
     }
 
     function handleScan(type) {
