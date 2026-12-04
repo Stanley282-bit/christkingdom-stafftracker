@@ -213,7 +213,22 @@ export default function App() {
       setCamActive(true);
       setTimeout(() => {
         if (videoRef.current) videoRef.current.srcObject = stream;
-      }, 50);
+        if (facingMode === 'environment' && 'BarcodeDetector' in window) {
+          const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13'] });
+          const timer = setInterval(async () => {
+            if (!streamRef.current || !videoRef.current) return clearInterval(timer);
+            try {
+              const codes = await detector.detect(videoRef.current);
+              if (codes.length > 0) {
+                setScanId(codes[0].rawValue);
+                notify('QR/Barcode Detected: ' + codes[0].rawValue);
+                stopCamera();
+                clearInterval(timer);
+              }
+            } catch {}
+          }, 400);
+        }
+      }, 100);
     } catch {
       notify('Camera access denied or unavailable');
     }
