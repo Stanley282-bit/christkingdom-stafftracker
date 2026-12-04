@@ -158,6 +158,8 @@
         <option value="HR">Role: HR / Attendance Officer (PIN)</option>
         <option value="Admin">Role: Administrator (PIN)</option>
       </select>
+      <button id="loginBtn" class="gold" onclick="openLoginPrompt()">🔐 Login</button>
+      <button id="signOutBtn" class="crimson hidden" onclick="signOut()">🚪 Sign Out</button>
     </div>
   </header>
 
@@ -441,6 +443,46 @@
       chat.innerHTML += `<div style="color:var(--gold-400);"><b>AI:</b> ${reply}</div>`;
       chat.scrollTop = chat.scrollHeight;
     }
+
+    function openLoginPrompt() {
+      const role = prompt('Login as Admin, HR, or Staff ID (e.g. CK-001):');
+      if (!role) return;
+      const r = role.trim();
+      if (r.toLowerCase() === 'admin') {
+        document.getElementById('roleSelect').value = 'Admin';
+        switchRole('Admin');
+      } else if (r.toLowerCase() === 'hr') {
+        document.getElementById('roleSelect').value = 'HR';
+        switchRole('HR');
+      } else {
+        document.getElementById('loginInput').value = r;
+        phoneLogin();
+        document.getElementById('loginBtn').classList.add('hidden');
+        document.getElementById('signOutBtn').classList.remove('hidden');
+      }
+    }
+
+    function signOut() {
+      currentRole = 'Staff';
+      document.getElementById('roleSelect').value = 'Staff';
+      document.getElementById('scanInput').value = '';
+      document.getElementById('loginInput').value = '';
+      document.querySelectorAll('#mainNav button[data-roles]').forEach(btn => btn.classList.add('hidden'));
+      document.getElementById('loginBtn').classList.remove('hidden');
+      document.getElementById('signOutBtn').classList.add('hidden');
+      showTab('dashboard', document.querySelector('#mainNav button'));
+      logAudit('SIGN_OUT', 'User signed out');
+      showToast('Signed out');
+    }
+
+    const prevSwitchRole = switchRole;
+    switchRole = function(role) {
+      prevSwitchRole(role);
+      if (currentRole === 'Admin' || currentRole === 'HR') {
+        document.getElementById('loginBtn').classList.add('hidden');
+        document.getElementById('signOutBtn').classList.remove('hidden');
+      }
+    };
 
     renderAll();
       } catch (e) { console.log('Offline/local mode'); }
