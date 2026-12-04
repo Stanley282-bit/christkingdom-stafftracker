@@ -567,7 +567,10 @@ export default function App() {
               )}
             </div>
             <div className="card">
-              <div className="section-title"><span>QR / Phone Camera &amp; Face Capture Station</span></div>
+              <div className="section-title">
+                <span>QR / Phone Camera &amp; Face Capture Station</span>
+                <button className="sky" style={{ fontSize: '0.78rem' }} onClick={() => { setScanId(''); notify('Select your colleague below, capture their face, and tap Clock In / Out'); }}>🤝 Help a Colleague Clock In/Out</button>
+              </div>
               <div className="form-row">
                 <select value={scanId} onChange={e => setScanId(e.target.value)} title="Select Staff (for colleague phone)">
                   <option value="">-- Select Staff (Colleague Phone) --</option>
