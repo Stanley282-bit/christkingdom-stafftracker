@@ -32,8 +32,8 @@ export default function App() {
   const [modalRole, setModalRole] = useState('Staff');
   const [modalCred, setModalCred] = useState('');
   const [showSelfReg, setShowSelfReg] = useState(false);
-  const [regForm, setRegForm] = useState({ name: '', dept: '', title: '', phone: '', email: '' });
-  const [newStaff, setNewStaff] = useState({ name: '', dept: '', title: '', phone: '', email: '' });
+  const [regForm, setRegForm] = useState({ name: '', dept: '', title: '', phone: '', email: '', photo: '' });
+  const [newStaff, setNewStaff] = useState({ name: '', dept: '', title: '', phone: '', email: '', photo: '' });
   const [staffSearch, setStaffSearch] = useState('');
   const [myEmail, setMyEmail] = useState('');
   const [repFilter, setRepFilter] = useState('ALL');
@@ -52,6 +52,13 @@ export default function App() {
   const [aiChat, setAiChat] = useState([
     { from: 'AI', text: 'Hello! Ask me: "summary", "who is late", "who is absent", "check network", or "export csv".' }
   ]);
+
+  const readPhotoFile = (file, cb) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => cb(e.target.result);
+    reader.readAsDataURL(file);
+  };
 
   const notify = (msg) => {
     setToast(msg);
@@ -163,11 +170,11 @@ export default function App() {
     const emailClean = regForm.email.trim().toLowerCase();
     if (staffList.some(s => s.email && s.email.toLowerCase() === emailClean)) return notify('Email already registered to another staff member');
     const id = 'CK-' + String(staffList.length + 1).padStart(3, '0');
-    const record = { id, name: regForm.name, dept: regForm.dept || 'General', title: regForm.title || 'Staff', phone: regForm.phone, email: emailClean, status: 'Active' };
+    const record = { id, name: regForm.name, dept: regForm.dept || 'General', title: regForm.title || 'Staff', phone: regForm.phone, email: emailClean, photo: regForm.photo || '', status: 'Active' };
     await supabase.from('staff').insert([record]);
     setScanId(id);
     setShowSelfReg(false);
-    setRegForm({ name: '', dept: '', title: '', phone: '', email: '' });
+    setRegForm({ name: '', dept: '', title: '', phone: '', email: '', photo: '' });
     logAudit('SELF_REGISTER', `${record.name} (${id}) registered via phone`);
     notify(`Registered! Your Staff ID is ${id}`);
     syncData();
@@ -264,10 +271,11 @@ export default function App() {
       title: newStaff.title.trim() || 'Staff',
       phone: newStaff.phone?.trim() || '',
       email: emailClean,
+      photo: newStaff.photo || '',
       status: 'Active'
     };
     await supabase.from('staff').insert([record]);
-    setNewStaff({ name: '', dept: '', title: '', phone: '', email: '' });
+    setNewStaff({ name: '', dept: '', title: '', phone: '', email: '', photo: '' });
     logAudit('STAFF_ADD', `Manually added ${record.name} (${id})`, 'Admin');
     notify(`Added ${record.name} (${id})`);
     syncData();
@@ -283,6 +291,7 @@ export default function App() {
       title: editStaff.title,
       phone: editStaff.phone,
       email: (editStaff.email || '').trim().toLowerCase(),
+      photo: editStaff.photo || '',
       status: editStaff.status
     }).eq('id', editStaff.originalId);
     if (newId !== editStaff.originalId) {
@@ -422,6 +431,7 @@ export default function App() {
               <input placeholder="Job Title" value={regForm.title} onChange={e => setRegForm({ ...regForm, title: e.target.value })} />
               <input placeholder="Phone Number" value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })} />
               <input type="email" placeholder="Email Address" value={regForm.email} onChange={e => setRegForm({ ...regForm, email: e.target.value })} />
+              <input type="file" accept="image/*" title="Profile Photo" onChange={e => readPhotoFile(e.target.files[0], p => setRegForm({ ...regForm, photo: p }))} />
               <button className="gold" onClick={handleSelfRegister}>Complete Registration</button>
             </div>
           )}
@@ -525,6 +535,7 @@ export default function App() {
                   <input placeholder="Job Title" value={regForm.title} onChange={e => setRegForm({ ...regForm, title: e.target.value })} />
                   <input placeholder="Phone Number" value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })} />
               <input type="email" placeholder="Email Address" value={regForm.email} onChange={e => setRegForm({ ...regForm, email: e.target.value })} />
+              <input type="file" accept="image/*" title="Profile Photo" onChange={e => readPhotoFile(e.target.files[0], p => setRegForm({ ...regForm, photo: p }))} />
                   <button className="gold" onClick={handleSelfRegister}>Complete Registration</button>
                 </div>
               )}
@@ -532,7 +543,13 @@ export default function App() {
             <div className="card">
               <div className="section-title"><span>QR / Phone Camera &amp; Face Capture Station</span></div>
               <div className="form-row">
-                <input placeholder="Enter or Scan Staff ID (e.g. CK-001)" value={scanId} onChange={e => setScanId(e.target.value)} />
+                <select value={scanId} onChange={e => setScanId(e.target.value)} title="Select Staff (for colleague phone)">
+                  <option value="">-- Select Staff (Colleague Phone) --</option>
+                  {staffList.filter(s => s.status === 'Active').map(s => (
+                    <option key={s.id} value={s.id}>{s.id} - {s.name}</option>
+                  ))}
+                </select>
+                <input placeholder="Or Enter/Scan Staff ID (e.g. CK-001)" value={scanId} onChange={e => setScanId(e.target.value)} />
                 <button className="gold" onClick={() => handleScan('IN')}>Clock In</button>
                 <button className="sky" onClick={() => handleScan('OUT')}>Clock Out</button>
               </div>
@@ -563,6 +580,7 @@ export default function App() {
               <input placeholder="Job Title" value={newStaff.title} onChange={e => setNewStaff({ ...newStaff, title: e.target.value })} />
               <input placeholder="Phone Number" value={newStaff.phone || ''} onChange={e => setNewStaff({ ...newStaff, phone: e.target.value })} />
               <input type="email" placeholder="Email Address" value={newStaff.email || ''} onChange={e => setNewStaff({ ...newStaff, email: e.target.value })} />
+              <input type="file" accept="image/*" title="Profile Photo" onChange={e => readPhotoFile(e.target.files[0], p => setNewStaff({ ...newStaff, photo: p }))} />
               <button className="gold" onClick={handleAddStaffManual}>➕ Add Staff</button>
             </div>
           </div>
@@ -573,11 +591,11 @@ export default function App() {
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table>
-                <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Title</th><th>Phone</th><th>Email</th><th>Status</th><th>Badge</th></tr></thead>
+                <thead><tr><th>Photo</th><th>ID</th><th>Name</th><th>Department</th><th>Title</th><th>Phone</th><th>Email</th><th>Status</th><th>Badge</th></tr></thead>
                 <tbody>
                   {staffList.filter(s => s.name.toLowerCase().includes(staffSearch.toLowerCase()) || s.id.toLowerCase().includes(staffSearch.toLowerCase())).map(s => (
                     <tr key={s.id}>
-                      <td>{s.id}</td><td>{s.name}</td><td>{s.dept}</td><td>{s.title}</td><td>{s.phone || '-'}</td><td>{s.email || '-'}</td>
+                      <td>{s.photo ? <img src={s.photo} alt={s.name} style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--gold-400)" }} /> : "👤"}</td><td>{s.id}</td><td>{s.name}</td><td>{s.dept}</td><td>{s.title}</td><td>{s.phone || '-'}</td><td>{s.email || '-'}</td>
                       <td><span className={`pill ${s.status?.toLowerCase()}`}>{s.status}</span></td>
                       <td style={{ display: 'flex', gap: 6 }}><button className="gold" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setEditStaff({ ...s, originalId: s.id })}>✏️ Edit</button><button className="sky" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setIdCardStaff(s)}>🪪 ID Card</button><button className="crimson" style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => deleteStaff(s.id, s.name)}>🗑️ Delete</button></td>
                     </tr>
@@ -776,6 +794,7 @@ export default function App() {
               <input placeholder="Job Title" value={editStaff.title} onChange={e => setEditStaff({ ...editStaff, title: e.target.value })} />
               <input placeholder="Phone" value={editStaff.phone || ''} onChange={e => setEditStaff({ ...editStaff, phone: e.target.value })} />
               <input type="email" placeholder="Email" value={editStaff.email || ''} onChange={e => setEditStaff({ ...editStaff, email: e.target.value })} />
+              <input type="file" accept="image/*" title="Profile Photo" onChange={e => readPhotoFile(e.target.files[0], p => setEditStaff({ ...editStaff, photo: p }))} />
               <select value={editStaff.status} onChange={e => setEditStaff({ ...editStaff, status: e.target.value })}>
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
