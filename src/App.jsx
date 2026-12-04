@@ -22,6 +22,9 @@ export default function App() {
   const [idCardStaff, setIdCardStaff] = useState(null);
   const [editStaff, setEditStaff] = useState(null);
   const [approvedIp, setApprovedIp] = useState(() => localStorage.getItem('ck_office_ip') || '102.88.166.9');
+  const [churchLat, setChurchLat] = useState(() => localStorage.getItem('ck_church_lat') || '');
+  const [churchLng, setChurchLng] = useState(() => localStorage.getItem('ck_church_lng') || '');
+  const [churchRadius, setChurchRadius] = useState(() => Number(localStorage.getItem('ck_church_radius') || 150));
   const [currentIp, setCurrentIp] = useState('');
   const [toast, setToast] = useState('');
   const [signedIn, setSignedIn] = useState(() => localStorage.getItem('ck_signed_in') === 'true');
@@ -115,6 +118,31 @@ export default function App() {
     return () => { clearInterval(timer); window.removeEventListener('beforeinstallprompt', onBeforeInstall); };
   }, []);
 
+  const getDistanceMeters = (lat1, lon1, lat2, lon2) => {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  const setCurrentAsChurchLocation = () => {
+    if (!navigator.geolocation) return notify('Geolocation not supported on this device');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        setChurchLat(lat);
+        setChurchLng(lng);
+        localStorage.setItem('ck_church_lat', lat);
+        localStorage.setItem('ck_church_lng', lng);
+        logAudit('CHURCH_GPS_SET', `Set Church GPS to ${lat}, ${lng} (${churchRadius}m)`, 'Admin');
+        notify(`Church Location saved: ${lat}, ${lng}`);
+      },
+      () => notify('Please allow Location access to set Church Location')
+    );
+  };
+
   const isOnOfficeNetwork = (forRole = role) => {
     if (forRole === 'Admin') return true;
     if (!approvedIp) return true;
@@ -180,7 +208,23 @@ export default function App() {
   };
 
   const handleSelfRegister = async () => {
-    if (!isOnOfficeNetwork()) return;
+    if (!isOnOfficeNetwork()) {
+      if (churchLat && churchLng && navigator.geolocation) {
+        const ok = await new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, Number(churchLat), Number(churchLng));
+              if (dist <= Number(churchRadius)) resolve(true);
+              else { notify(`Outside Church Location (${Math.round(dist)}m away)`); resolve(false); }
+            },
+            () => { notify('Turn on Phone Location (GPS) or connect to Church Wi-Fi'); resolve(false); }
+          );
+        });
+        if (!ok) return;
+      } else {
+        return;
+      }
+    }
     if (!regForm.name || !regForm.phone || !regForm.email) return notify('Name, Phone, and Email are required');
     const emailClean = regForm.email.trim().toLowerCase();
     if (staffList.some(s => s.email && s.email.toLowerCase() === emailClean)) return notify('Email already registered to another staff member');
@@ -196,7 +240,23 @@ export default function App() {
   };
 
   const handleScan = async (type) => {
-    if (!isOnOfficeNetwork()) return;
+    if (!isOnOfficeNetwork()) {
+      if (churchLat && churchLng && navigator.geolocation) {
+        const ok = await new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, Number(churchLat), Number(churchLng));
+              if (dist <= Number(churchRadius)) resolve(true);
+              else { notify(`Outside Church Location (${Math.round(dist)}m away)`); resolve(false); }
+            },
+            () => { notify('Turn on Phone Location (GPS) or connect to Church Wi-Fi'); resolve(false); }
+          );
+        });
+        if (!ok) return;
+      } else {
+        return;
+      }
+    }
     const id = scanId.trim().toUpperCase();
     const staff = staffList.find(s => s.id === id);
     if (!staff) return notify(`Invalid Staff ID: ${id}`);
@@ -710,6 +770,13 @@ export default function App() {
             <div className="form-row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
               <input value={approvedIp} onChange={e => setApprovedIp(e.target.value)} placeholder="Church Wi-Fi Public IPs (comma-separated for 4G & 5G)" />
               <button className="sky" onClick={() => { localStorage.setItem('ck_office_ip', approvedIp); logAudit('WIFI_LOCK', `Set Church Wi-Fi IP to ${approvedIp}`); notify('Church Wi-Fi IP saved'); }}>🔒 Save Church Wi-Fi IP</button>
+            </div>
+            <div className="form-row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+              <button className="gold" onClick={setCurrentAsChurchLocation}>📍 Set Current Location as Church GPS</button>
+              <input type="number" value={churchRadius} onChange={e => { setChurchRadius(Number(e.target.value)); localStorage.setItem('ck_church_radius', e.target.value); }} placeholder="Radius (m)" style={{ maxWidth: 110 }} />
+              <span style={{ fontSize: '0.8rem', color: 'var(--muted)', alignSelf: 'center' }}>
+                {churchLat ? `Saved: ${churchLat}, ${churchLng} (${churchRadius}m)` : 'No Church GPS saved yet'}
+              </span>
             </div>
           </div>
           <div className="card">
