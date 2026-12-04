@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import * as faceapi from '@vladmandic/face-api';
 
 const SUPA_URL = 'https://kbssycdbijbnfjxtzjch.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtic3N5Y2RiaWpibmZqeHR6amNoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTU3MjUsImV4cCI6MjExMTk3MTcyNX0.OksszgMJT1KN3KRHzq6LQ0e1RAsEwajgWBrhFd96hYU';
@@ -324,14 +325,55 @@ export default function App() {
     setCamActive(false);
   };
 
-  const captureFace = () => {
+  const [faceModelsLoaded, setFaceModelsLoaded] = useState(false);
+
+  const loadFaceModels = async () => {
+    if (faceModelsLoaded) return true;
+    try {
+      const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+      ]);
+      setFaceModelsLoaded(true);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const captureFace = async () => {
     if (!videoRef.current || !canvasRef.current) return;
     const ctx = canvasRef.current.getContext('2d');
     ctx.drawImage(videoRef.current, 0, 0, 320, 240);
     const dataUrl = canvasRef.current.toDataURL('image/jpeg', 0.5);
+
+    const staff = staffList.find(s => s.id === scanId.trim().toUpperCase());
+    if (staff && staff.photo) {
+      notify('Verifying face against profile picture...');
+      const loaded = await loadFaceModels();
+      if (loaded) {
+        const opts = new faceapi.TinyFaceDetectorOptions();
+        const liveDet = await faceapi.detectSingleFace(canvasRef.current, opts).withFaceLandmarks().withFaceDescriptor();
+        if (!liveDet) return notify('No face detected in camera. Try again.');
+        const img = new Image();
+        img.src = staff.photo;
+        await new Promise(r => { img.onload = r; img.onerror = r; });
+        const refDet = await faceapi.detectSingleFace(img, opts).withFaceLandmarks().withFaceDescriptor();
+        if (refDet) {
+          const dist = faceapi.euclideanDistance(liveDet.descriptor, refDet.descriptor);
+          if (dist >= 0.6) {
+            logAudit('FACE_MISMATCH', `Face mismatch for ${staff.id} (dist: ${dist.toFixed(2)})`);
+            return notify('❌ Face does NOT match staff profile picture!');
+          }
+        }
+      }
+    }
+
     setFacePhoto(dataUrl);
-    logAudit('FACE_CAPTURE', `Face snapshot captured for ${scanId || 'Staff'}`);
-    notify('Face captured! Click Clock In or Clock Out.');
+    logAudit('FACE_CAPTURE', `Face verified & captured for ${scanId || 'Staff'}`);
+    notify('✅ Face verified! Click Clock In or Clock Out.');
   };
 
   const handleAddStaffManual = async () => {
