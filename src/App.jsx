@@ -60,6 +60,23 @@ export default function App() {
     { from: 'AI', text: 'Hello! Ask me: "summary", "who is late", "who is absent", "check network", or "export csv".' }
   ]);
 
+  const playChime = () => {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.45);
+    } catch {}
+  };
+
   const readPhotoFile = (file, cb) => {
     if (!file) return;
     const reader = new FileReader();
@@ -119,7 +136,14 @@ export default function App() {
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     syncData();
     const timer = setInterval(syncData, 10000);
-    return () => { clearInterval(timer); window.removeEventListener('beforeinstallprompt', onBeforeInstall); };
+    const heartbeat = setInterval(() => {
+      const sid = localStorage.getItem('ck_scan_id');
+      const r = localStorage.getItem('ck_role');
+      if (sid && r === 'Staff') {
+        supabase.from('staff').update({ last_seen: new Date().toISOString() }).eq('id', sid).then(() => {});
+      }
+    }, 15000);
+    return () => { clearInterval(timer); clearInterval(heartbeat); window.removeEventListener('beforeinstallprompt', onBeforeInstall); };
   }, []);
 
   const getDistanceMeters = (lat1, lon1, lat2, lon2) => {
@@ -170,6 +194,7 @@ export default function App() {
       setModalCred('');
       logAudit('LOGIN', `Admin (${adminEmail.trim().toLowerCase()}) signed in`, 'Admin');
       setAdminEmail('');
+      playChime();
       notify('Signed in as Administrator');
     } else {
       if (!isOnOfficeNetwork('Staff')) return;
@@ -186,6 +211,7 @@ export default function App() {
       setLoginModal(false);
       setModalCred('');
       logAudit('PHONE_LOGIN', `${found.name} (${found.id})`, 'Staff');
+      playChime();
       notify(`Logged in as ${found.name}`);
     }
   };
@@ -307,14 +333,14 @@ export default function App() {
         if (facingMode === 'environment' && 'BarcodeDetector' in window) {
           const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13'] });
           const timer = setInterval(async () => {
-            if (!streamRef.current || !videoRef.current) return clearInterval(timer);
+            if (!streamRef.current || !videoRef.current) return clearInterval(timer); clearInterval(heartbeat);
             try {
               const codes = await detector.detect(videoRef.current);
               if (codes.length > 0) {
                 setScanId(codes[0].rawValue);
                 notify('QR/Barcode Detected: ' + codes[0].rawValue);
                 stopCamera();
-                clearInterval(timer);
+                clearInterval(timer); clearInterval(heartbeat);
               }
             } catch {}
           }, 400);
@@ -625,6 +651,23 @@ export default function App() {
               <div className="card"><div className="stat-label">Late Arrivals</div><div className="stat-val">{lateCount}</div></div>
               <div className="card"><div className="stat-label">Absent Today</div><div className="stat-val red">{Math.max(0, activeCount - todayRecs.length)}</div></div>
             </div>
+            {role === 'Admin' && (
+              <div className="card">
+                <div className="section-title"><span>📡 Live Staff Presence (Church Wi-Fi / GPS)</span></div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {staffList.map(s => {
+                    const isOnline = s.last_seen && (Date.now() - new Date(s.last_seen).getTime()) < 35000;
+                    return (
+                      <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 999, background: 'rgba(16,20,51,0.7)', border: `1px solid ${isOnline ? '#22C55E' : 'var(--border-subtle)'}` }}>
+                        <span>{isOnline ? '🟢' : '⚫'}</span>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>{s.name}</span>
+                        <span style={{ fontSize: '0.72rem', color: isOnline ? '#4ADE80' : 'var(--muted)' }}>{isOnline ? 'Online' : 'Offline'}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="card">
               <div className="section-title">
                 <span>Today's Live Attendance Feed</span>
