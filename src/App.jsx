@@ -192,7 +192,7 @@ export default function App() {
     return false;
   };
 
-  const handleLoginSubmit = () => {
+  const handleLoginSubmit = async () => {
     if (modalRole === 'Admin') {
       const gm = adminEmail.trim().toLowerCase();
       if (!gm.endsWith('@gmail.com')) return notify('Enter a valid Admin @gmail.com address');
@@ -209,7 +209,23 @@ export default function App() {
       playChime();
       notify('Signed in as Administrator');
     } else {
-      if (!isOnOfficeNetwork('Staff')) return;
+      if (!isOnOfficeNetwork('Staff')) {
+        if (churchLat && churchLng && navigator.geolocation) {
+          const ok = await new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, Number(churchLat), Number(churchLng));
+                if (dist <= Number(churchRadius)) resolve(true);
+                else { notify(`Outside Church Location (${Math.round(dist)}m away)`); resolve(false); }
+              },
+              () => { notify('Please turn on your Phone Location (GPS) to sign in'); resolve(false); }
+            );
+          });
+          if (!ok) return;
+        } else {
+          return;
+        }
+      }
       const q = modalCred.trim().toLowerCase();
       const found = staffList.find(s => s.id.toLowerCase() === q || (s.phone && s.phone.toLowerCase() === q) || (s.email && s.email.toLowerCase() === q));
       if (!found) return notify('Staff not found. Please register.');
@@ -609,7 +625,7 @@ export default function App() {
           )}
 
           <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 16 }}>
-            Office Network: {approvedIp ? (approvedIp.split(',').map(s => s.trim()).includes(currentIp) ? '✅ Verified' : `🔒 Office Wi-Fi Required (IP: ${currentIp || '...'})`) : 'Ready'}
+            📍 Turn on Phone Location (GPS) or connect to Church Wi-Fi • {approvedIp ? (approvedIp.split(',').map(s => s.trim()).includes(currentIp) ? '✅ Wi-Fi Verified' : `IP: ${currentIp || '...'}`) : 'Ready'}
           </p>
         </div>
         {toast && <div className="toast">{toast}</div>}
