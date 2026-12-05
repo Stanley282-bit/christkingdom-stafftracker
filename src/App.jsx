@@ -1042,11 +1042,13 @@ export default function App() {
 
       {toast && <div className="toast">{toast}</div>}
 
+      {role === 'Admin' && (
       <button onClick={() => setAiOpen(!aiOpen)} className="gold" style={{ position: 'fixed', bottom: 20, left: 20, zIndex: 98, borderRadius: 999 }}>
         🤖 AI Agent
       </button>
 
-      {aiOpen && (
+      )}
+      {role === 'Admin' && aiOpen && (
         <div style={{ position: 'fixed', bottom: 70, left: 20, width: 320, maxWidth: 'calc(100vw - 40px)', background: 'var(--navy-900)', border: '2px solid var(--gold-500)', borderRadius: 14, padding: 12, zIndex: 98, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--gold-400)', fontWeight: 700 }}>
             <span>🤖 ChristKingdom AI Agent</span>
