@@ -154,14 +154,20 @@ export default function App() {
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     syncData();
     const timer = setInterval(syncData, 10000);
-    const heartbeat = setInterval(() => {
+    const setPresence = (online) => {
       const sid = localStorage.getItem('ck_scan_id');
       const r = localStorage.getItem('ck_role');
       if (sid && r === 'Staff') {
-        supabase.from('staff').update({ last_seen: new Date().toISOString() }).eq('id', sid).then(() => {});
+        supabase.from('staff').update({ last_seen: online ? new Date().toISOString() : null }).eq('id', sid).then(() => {});
       }
-    }, 15000);
-    return () => { clearInterval(timer); clearInterval(heartbeat); window.removeEventListener('beforeinstallprompt', onBeforeInstall); };
+    };
+    const onOnline = () => setPresence(true);
+    const onOffline = () => setPresence(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('pagehide', onOffline);
+    const heartbeat = setInterval(() => setPresence(navigator.onLine), 10000);
+    return () => { clearInterval(timer); clearInterval(heartbeat); window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); window.removeEventListener('pagehide', onOffline); };
   }, []);
 
   const getDistanceMeters = (lat1, lon1, lat2, lon2) => {
@@ -256,6 +262,7 @@ export default function App() {
       setRole('Staff');
       setSignedIn(true);
       localStorage.setItem('ck_scan_id', found.id);
+      supabase.from('staff').update({ last_seen: new Date().toISOString() }).eq('id', found.id).then(() => {});
       localStorage.setItem('ck_role', 'Staff');
       localStorage.setItem('ck_signed_in', 'true');
       localStorage.setItem('ck_user_email', modalRole === 'Admin' ? adminEmail.trim().toLowerCase() : (staffList.find(s => s.id === scanId)?.email || ''));
@@ -268,6 +275,8 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    const sid = localStorage.getItem('ck_scan_id');
+    if (sid) supabase.from('staff').update({ last_seen: null }).eq('id', sid).then(() => {});
     setRole('Staff');
     setSignedIn(false);
     setScanId('');
@@ -707,7 +716,7 @@ export default function App() {
                 <div className="section-title"><span>📡 Live Staff Presence (Church Wi-Fi / GPS)</span></div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                   {staffList.map(s => {
-                    const isOnline = s.last_seen && (Date.now() - new Date(s.last_seen).getTime()) < 35000;
+                    const isOnline = Boolean(s.last_seen);
                     return (
                       <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 999, background: 'rgba(16,20,51,0.7)', border: `1px solid ${isOnline ? '#22C55E' : 'var(--border-subtle)'}` }}>
                         <span>{isOnline ? '🟢' : '⚫'}</span>
