@@ -115,23 +115,35 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetch('https://ipapi.co/json/')
+    fetch('https://api.ipify.org?format=json')
       .then(r => r.json())
       .then(d => {
         if (d.ip) setCurrentIp(d.ip);
         const device = /Mobi|Android/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop';
-        supabase.from('visitors').insert([{
-          ip: d.ip || 'Unknown',
-          city: d.city || 'Unknown',
-          region: d.region || '',
-          country: d.country_name || 'Unknown',
-          email: localStorage.getItem('ck_user_email') || 'Guest',
-          device
-        }]).then(() => {});
+        fetch('https://ipapi.co/json/')
+          .then(r2 => r2.json())
+          .then(loc => {
+            supabase.from('visitors').insert([{
+              ip: d.ip || loc.ip || 'Unknown',
+              city: loc.city || 'Unknown',
+              region: loc.region || '',
+              country: loc.country_name || 'Unknown',
+              email: localStorage.getItem('ck_user_email') || 'Guest',
+              device
+            }]).then(() => {});
+          })
+          .catch(() => {
+            supabase.from('visitors').insert([{
+              ip: d.ip || 'Unknown',
+              city: 'Unknown',
+              region: '',
+              country: 'Unknown',
+              email: localStorage.getItem('ck_user_email') || 'Guest',
+              device
+            }]).then(() => {});
+          });
       })
-      .catch(() => {
-        fetch('https://api.ipify.org?format=json').then(r => r.json()).then(d => setCurrentIp(d.ip)).catch(() => {});
-      });
+      .catch(() => {});
     const onBeforeInstall = (e) => { e.preventDefault(); setInstallPrompt(e); };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     syncData();
