@@ -609,7 +609,7 @@ export default function App() {
           )}
 
           <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 16 }}>
-            Office Network: {approvedIp ? (approvedIp.split(',').map(s => s.trim()).includes(currentIp) ? '✅ Verified' : '🔒 Office Wi-Fi Required') : 'Ready'}
+            Office Network: {approvedIp ? (approvedIp.split(',').map(s => s.trim()).includes(currentIp) ? '✅ Verified' : `🔒 Office Wi-Fi Required (IP: ${currentIp || '...'})`) : 'Ready'}
           </p>
         </div>
         {toast && <div className="toast">{toast}</div>}
@@ -883,6 +883,7 @@ export default function App() {
             <div className="form-row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
               <input value={approvedIp} onChange={e => setApprovedIp(e.target.value)} placeholder="Church Wi-Fi Public IPs (comma-separated for 4G & 5G)" />
               <button className="sky" onClick={() => { localStorage.setItem('ck_office_ip', approvedIp); logAudit('WIFI_LOCK', `Set Church Wi-Fi IP to ${approvedIp}`); notify('Church Wi-Fi IP saved'); }}>🔒 Save Church Wi-Fi IP</button>
+              <button className="gold" onClick={() => { if (!currentIp) return notify('Detecting IP...'); setApprovedIp(currentIp); localStorage.setItem('ck_office_ip', currentIp); logAudit('WIFI_LOCK', `Updated Church Wi-Fi IP to ${currentIp}`); notify(`Church Wi-Fi IP updated to ${currentIp}`); }}>📍 Use Current IP ({currentIp || "..."})</button>
             </div>
             <div className="form-row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
               <button className="gold" onClick={setCurrentAsChurchLocation}>📍 Set Current Location as Church GPS</button>
