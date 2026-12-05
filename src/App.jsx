@@ -144,6 +144,12 @@ export default function App() {
           });
       })
       .catch(() => {});
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        () => {},
+        () => notify('📍 Please turn on your Phone GPS Location to sign in')
+      );
+    }
     const onBeforeInstall = (e) => { e.preventDefault(); setInstallPrompt(e); };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     syncData();
