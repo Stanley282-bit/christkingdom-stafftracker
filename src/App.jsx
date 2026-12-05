@@ -189,6 +189,23 @@ export default function App() {
     );
   };
 
+  useEffect(() => {
+    if (role === 'Admin' && currentIp && churchLat && churchLng && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, Number(churchLat), Number(churchLng));
+        if (dist <= Number(churchRadius)) {
+          const allowed = approvedIp.split(',').map(s => s.trim()).filter(Boolean);
+          if (!allowed.includes(currentIp)) {
+            setApprovedIp(currentIp);
+            localStorage.setItem('ck_office_ip', currentIp);
+            logAudit('AUTO_IP_SYNC', `Router IP changed; auto-updated to ${currentIp}`, 'System');
+            notify(`🔄 Router IP updated to ${currentIp}`);
+          }
+        }
+      }, () => {});
+    }
+  }, [role, currentIp]);
+
   const isOnOfficeNetwork = (forRole = role) => {
     if (forRole === 'Admin') return true;
     if (!approvedIp) return true;
